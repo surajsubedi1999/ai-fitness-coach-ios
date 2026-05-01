@@ -8,7 +8,6 @@ enum SampleData {
             durationMinutes: 45,
             caloriesBurned: 350,
             date: .now,
-            exercises: [],
             isFavorite: false
         ),
         Workout(
@@ -17,10 +16,6 @@ enum SampleData {
             durationMinutes: 60,
             caloriesBurned: 450,
             date: .now.addingTimeInterval(-86_400),
-            exercises: [
-                Exercise(name: "Squat", sets: 4, reps: 8),
-                Exercise(name: "Bench Press", sets: 3, reps: 10)
-            ],
             isFavorite: true
         ),
         Workout(
@@ -29,7 +24,6 @@ enum SampleData {
             durationMinutes: 50,
             caloriesBurned: 400,
             date: .now.addingTimeInterval(-172_800),
-            exercises: [],
             isFavorite: false
         )
     ]
@@ -43,7 +37,7 @@ enum SampleData {
     static let goals: [FitnessGoal] = [
         FitnessGoal(
             title: "Weekly Workouts",
-            description: "Complete workouts this week",
+            goalDescription: "Complete workouts this week",
             targetValue: 5,
             currentValue: 3,
             unit: "workouts",
@@ -54,7 +48,7 @@ enum SampleData {
         ),
         FitnessGoal(
             title: "Active Minutes",
-            description: "Build a consistent weekly movement habit",
+            goalDescription: "Build a consistent weekly movement habit",
             targetValue: 180,
             currentValue: 125,
             unit: "minutes",

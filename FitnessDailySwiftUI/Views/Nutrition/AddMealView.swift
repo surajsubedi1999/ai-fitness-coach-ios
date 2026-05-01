@@ -1,8 +1,9 @@
 import SwiftUI
+import SwiftData
 
 struct AddMealView: View {
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var store: FitnessStore
+    @Environment(\.modelContext) private var modelContext
 
     @State private var name = ""
     @State private var type: MealType = .lunch
@@ -38,7 +39,7 @@ struct AddMealView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.addMeal(
+                        modelContext.insert(
                             Meal(
                                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                 type: type,
@@ -49,6 +50,7 @@ struct AddMealView: View {
                                 date: .now
                             )
                         )
+                        try? modelContext.save()
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

@@ -1,6 +1,11 @@
 import SwiftUI
+import SwiftData
 
 struct RootTabView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query private var workouts: [Workout]
+    @Query private var dailyActivities: [DailyActivity]
+
     var body: some View {
         TabView {
             DashboardView()
@@ -29,5 +34,19 @@ struct RootTabView: View {
                 }
         }
         .tint(FitnessTheme.primary)
+        .task {
+            seedInitialDataIfNeeded()
+        }
+    }
+
+    private func seedInitialDataIfNeeded() {
+        guard workouts.isEmpty && dailyActivities.isEmpty else { return }
+
+        SampleData.workouts.forEach(modelContext.insert)
+        SampleData.meals.forEach(modelContext.insert)
+        SampleData.goals.forEach(modelContext.insert)
+        modelContext.insert(SampleData.todayActivity)
+
+        try? modelContext.save()
     }
 }

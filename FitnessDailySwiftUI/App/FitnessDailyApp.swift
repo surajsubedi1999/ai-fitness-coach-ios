@@ -1,13 +1,17 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct FitnessDailyApp: App {
-    @StateObject private var store = FitnessStore()
-
     var body: some Scene {
         WindowGroup {
             RootTabView()
-                .environmentObject(store)
         }
+        .modelContainer(for: [
+            Workout.self,
+            Meal.self,
+            FitnessGoal.self,
+            DailyActivity.self
+        ])
     }
 }

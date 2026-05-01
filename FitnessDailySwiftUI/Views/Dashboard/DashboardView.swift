@@ -1,7 +1,10 @@
 import SwiftUI
+import SwiftData
 
 struct DashboardView: View {
-    @EnvironmentObject private var store: FitnessStore
+    @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
+    @Query(sort: \Meal.date, order: .reverse) private var meals: [Meal]
+    @Query(sort: \DailyActivity.date, order: .reverse) private var dailyActivities: [DailyActivity]
 
     var body: some View {
         NavigationStack {
@@ -15,15 +18,15 @@ struct DashboardView: View {
                     }
 
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        MetricCard(title: "Steps", value: store.todayActivity.steps.formatted(), systemImage: "figure.walk")
-                        MetricCard(title: "Active Minutes", value: "\(store.todayActivity.activeMinutes)", systemImage: "clock.fill")
-                        MetricCard(title: "Calories Burned", value: "\(store.totalCaloriesBurned)", systemImage: "flame.fill", tint: FitnessTheme.accent)
-                        MetricCard(title: "Protein", value: "\(Int(store.totalProtein))g", systemImage: "takeoutbag.and.cup.and.straw.fill")
+                        MetricCard(title: "Steps", value: todayActivity.steps.formatted(), systemImage: "figure.walk")
+                        MetricCard(title: "Active Minutes", value: "\(todayActivity.activeMinutes)", systemImage: "clock.fill")
+                        MetricCard(title: "Calories Burned", value: "\(totalCaloriesBurned)", systemImage: "flame.fill", tint: FitnessTheme.accent)
+                        MetricCard(title: "Protein", value: "\(Int(totalProtein))g", systemImage: "takeoutbag.and.cup.and.straw.fill")
                     }
 
                     SectionHeader(title: "Latest Workout")
 
-                    if let workout = store.workouts.first {
+                    if let workout = workouts.first {
                         WorkoutRow(workout: workout)
                     } else {
                         EmptyStateView(title: "No workouts yet", message: "Add your first workout to start tracking progress.", systemImage: "figure.run")
@@ -37,6 +40,24 @@ struct DashboardView: View {
             .navigationTitle("Today")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    private var todayActivity: DailyActivity {
+        dailyActivities.first ?? DailyActivity(
+            date: .now,
+            steps: 0,
+            activeMinutes: 0,
+            caloriesBurned: 0,
+            distanceKilometers: 0
+        )
+    }
+
+    private var totalCaloriesBurned: Int {
+        workouts.reduce(todayActivity.caloriesBurned) { $0 + $1.caloriesBurned }
+    }
+
+    private var totalProtein: Double {
+        meals.reduce(0) { $0 + $1.protein }
     }
 }
 

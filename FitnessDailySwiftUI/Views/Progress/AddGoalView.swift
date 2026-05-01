@@ -1,8 +1,9 @@
 import SwiftUI
+import SwiftData
 
 struct AddGoalView: View {
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var store: FitnessStore
+    @Environment(\.modelContext) private var modelContext
 
     @State private var title = ""
     @State private var description = ""
@@ -38,10 +39,10 @@ struct AddGoalView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.addGoal(
+                        modelContext.insert(
                             FitnessGoal(
                                 title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-                                description: description.isEmpty ? "Personal fitness goal" : description,
+                                goalDescription: description.isEmpty ? "Personal fitness goal" : description,
                                 targetValue: targetValue,
                                 currentValue: currentValue,
                                 unit: unit.isEmpty ? "units" : unit,
@@ -51,6 +52,7 @@ struct AddGoalView: View {
                                 isCompleted: false
                             )
                         )
+                        try? modelContext.save()
                         dismiss()
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

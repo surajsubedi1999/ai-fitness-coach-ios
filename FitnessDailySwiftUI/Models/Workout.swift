@@ -1,6 +1,7 @@
 import Foundation
+import SwiftData
 
-enum WorkoutType: String, CaseIterable, Codable, Identifiable {
+enum WorkoutType: String, CaseIterable, Identifiable {
     case strength = "Strength"
     case cardio = "Cardio"
     case yoga = "Yoga"
@@ -10,13 +11,36 @@ enum WorkoutType: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
 }
 
-struct Workout: Identifiable, Codable, Hashable {
-    var id = UUID()
+@Model
+final class Workout {
+    @Attribute(.unique) var id: UUID
     var name: String
-    var type: WorkoutType
+    var typeRaw: String
     var durationMinutes: Int
     var caloriesBurned: Int
     var date: Date
-    var exercises: [Exercise]
     var isFavorite: Bool
+
+    var type: WorkoutType {
+        get { WorkoutType(rawValue: typeRaw) ?? .strength }
+        set { typeRaw = newValue.rawValue }
+    }
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        type: WorkoutType,
+        durationMinutes: Int,
+        caloriesBurned: Int,
+        date: Date,
+        isFavorite: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.typeRaw = type.rawValue
+        self.durationMinutes = durationMinutes
+        self.caloriesBurned = caloriesBurned
+        self.date = date
+        self.isFavorite = isFavorite
+    }
 }

@@ -1,7 +1,9 @@
 import SwiftUI
+import SwiftData
 
 struct ProgressDashboardView: View {
-    @EnvironmentObject private var store: FitnessStore
+    @Query(sort: \FitnessGoal.startDate, order: .reverse) private var goals: [FitnessGoal]
+    @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @State private var isShowingAddGoal = false
 
     var body: some View {
@@ -9,17 +11,17 @@ struct ProgressDashboardView: View {
             List {
                 Section("Overview") {
                     HStack {
-                        MetricCard(title: "Workout Minutes", value: "\(store.totalWorkoutMinutes)", systemImage: "clock.arrow.circlepath")
-                        MetricCard(title: "Goals Complete", value: "\(store.completedGoals)/\(store.goals.count)", systemImage: "target")
+                        MetricCard(title: "Workout Minutes", value: "\(totalWorkoutMinutes)", systemImage: "clock.arrow.circlepath")
+                        MetricCard(title: "Goals Complete", value: "\(completedGoals)/\(goals.count)", systemImage: "target")
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
 
                 Section("Goals") {
-                    ForEach(store.goals) { goal in
+                    ForEach(goals) { goal in
                         GoalRow(goal: goal) {
-                            store.toggleGoalCompletion(goal)
+                            goal.isCompleted.toggle()
                         }
                     }
                 }
@@ -38,6 +40,14 @@ struct ProgressDashboardView: View {
             }
         }
     }
+
+    private var totalWorkoutMinutes: Int {
+        workouts.reduce(0) { $0 + $1.durationMinutes }
+    }
+
+    private var completedGoals: Int {
+        goals.filter(\.isCompleted).count
+    }
 }
 
 private struct GoalRow: View {
@@ -50,7 +60,7 @@ private struct GoalRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(goal.title)
                         .font(.headline)
-                    Text(goal.description)
+                    Text(goal.goalDescription)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

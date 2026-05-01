@@ -14,7 +14,6 @@
 		FD0000000000000000000023 /* FitnessGoal.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000022 /* FitnessGoal.swift */; };
 		FD0000000000000000000025 /* Meal.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000024 /* Meal.swift */; };
 		FD0000000000000000000027 /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000026 /* Workout.swift */; };
-		FD0000000000000000000029 /* FitnessStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000028 /* FitnessStore.swift */; };
 		FD0000000000000000000031 /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000030 /* SampleData.swift */; };
 		FD0000000000000000000033 /* FitnessTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000032 /* FitnessTheme.swift */; };
 		FD0000000000000000000035 /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000034 /* EmptyStateView.swift */; };
@@ -37,7 +36,6 @@
 		FD0000000000000000000022 /* FitnessGoal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessGoal.swift; sourceTree = "<group>"; };
 		FD0000000000000000000024 /* Meal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Meal.swift; sourceTree = "<group>"; };
 		FD0000000000000000000026 /* Workout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout.swift; sourceTree = "<group>"; };
-		FD0000000000000000000028 /* FitnessStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessStore.swift; sourceTree = "<group>"; };
 		FD0000000000000000000030 /* SampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleData.swift; sourceTree = "<group>"; };
 		FD0000000000000000000032 /* FitnessTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessTheme.swift; sourceTree = "<group>"; };
 		FD0000000000000000000034 /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
@@ -101,7 +99,6 @@
 		FD0000000000000000000004 /* State */ = {
 					isa = PBXGroup;
 					children = (
-						FD0000000000000000000028 /* FitnessStore.swift */,
 						FD0000000000000000000030 /* SampleData.swift */,
 					);
 					path = State;
@@ -267,7 +264,6 @@
 				FD0000000000000000000023 /* FitnessGoal.swift in Sources */,
 				FD0000000000000000000025 /* Meal.swift in Sources */,
 				FD0000000000000000000027 /* Workout.swift in Sources */,
-				FD0000000000000000000029 /* FitnessStore.swift in Sources */,
 				FD0000000000000000000031 /* SampleData.swift in Sources */,
 				FD0000000000000000000033 /* FitnessTheme.swift in Sources */,
 				FD0000000000000000000035 /* EmptyStateView.swift in Sources */,

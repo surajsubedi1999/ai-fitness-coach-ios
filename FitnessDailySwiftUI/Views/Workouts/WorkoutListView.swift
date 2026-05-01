@@ -1,17 +1,19 @@
 import SwiftUI
+import SwiftData
 
 struct WorkoutListView: View {
-    @EnvironmentObject private var store: FitnessStore
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @State private var isShowingAddWorkout = false
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(store.workouts) { workout in
+                ForEach(workouts) { workout in
                     WorkoutRow(workout: workout)
                 }
                 .onDelete { offsets in
-                    offsets.map { store.workouts[$0] }.forEach(store.deleteWorkout)
+                    offsets.map { workouts[$0] }.forEach(modelContext.delete)
                 }
             }
             .listStyle(.insetGrouped)
@@ -67,11 +69,11 @@ struct WorkoutRow: View {
         case .cardio:
             "figure.run"
         case .yoga:
-            "figure.yoga"
+            "figure.mind.and.body"
         case .hiit:
             "timer"
         case .mobility:
-            "figure.cooldown"
+            "figure.flexibility"
         }
     }
 }

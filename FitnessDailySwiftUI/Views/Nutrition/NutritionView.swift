@@ -1,7 +1,9 @@
 import SwiftUI
+import SwiftData
 
 struct NutritionView: View {
-    @EnvironmentObject private var store: FitnessStore
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Meal.date, order: .reverse) private var meals: [Meal]
     @State private var isShowingAddMeal = false
 
     var body: some View {
@@ -9,19 +11,19 @@ struct NutritionView: View {
             List {
                 Section {
                     HStack {
-                        MetricCard(title: "Calories", value: "\(store.totalCaloriesConsumed)", systemImage: "fork.knife")
-                        MetricCard(title: "Protein", value: "\(Int(store.totalProtein))g", systemImage: "bolt.heart.fill", tint: FitnessTheme.accent)
+                        MetricCard(title: "Calories", value: "\(totalCaloriesConsumed)", systemImage: "fork.knife")
+                        MetricCard(title: "Protein", value: "\(Int(totalProtein))g", systemImage: "bolt.heart.fill", tint: FitnessTheme.accent)
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
 
                 Section("Meals") {
-                    ForEach(store.meals) { meal in
+                    ForEach(meals) { meal in
                         MealRow(meal: meal)
                     }
                     .onDelete { offsets in
-                        offsets.map { store.meals[$0] }.forEach(store.deleteMeal)
+                        offsets.map { meals[$0] }.forEach(modelContext.delete)
                     }
                 }
             }
@@ -38,6 +40,14 @@ struct NutritionView: View {
                 AddMealView()
             }
         }
+    }
+
+    private var totalCaloriesConsumed: Int {
+        meals.reduce(0) { $0 + $1.calories }
+    }
+
+    private var totalProtein: Double {
+        meals.reduce(0) { $0 + $1.protein }
     }
 }
 

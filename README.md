@@ -16,14 +16,15 @@ FitnessDailySwiftUI.xcodeproj
 - Nutrition list and add-meal flow
 - Progress and goals flow
 - Settings screen
-- Shared in-memory `FitnessStore`
+- SwiftData persistence for workouts, meals, goals, and daily activity
+- First-launch seed data for demo usability
 
 ## Next Migration Steps
 
 1. Accept the Xcode license if this Mac asks for it.
 2. Run the app on an iPhone simulator.
-3. Replace `SampleData` with local persistence.
-4. Add HealthKit service.
+3. Add HealthKit service.
+4. Add Apple Watch workout tracking.
 5. Add Django API client once the backend starts.
 
 ## Verification Done
@@ -31,5 +32,8 @@ FitnessDailySwiftUI.xcodeproj
 - Created an iOS app target in `FitnessDailySwiftUI.xcodeproj`.
 - Added all SwiftUI files to the target sources phase.
 - Validated `project.pbxproj` syntax with `plutil`.
+- Built successfully with SwiftData using:
 
-Command-line Swift/Xcode builds are blocked on this Mac until the Xcode license is accepted.
+```text
+xcodebuild -project FitnessDailySwiftUI.xcodeproj -scheme FitnessDailySwiftUI -destination generic/platform=iOS -derivedDataPath ./DerivedData CODE_SIGNING_ALLOWED=NO build
+```

@@ -1,8 +1,9 @@
 import SwiftUI
+import SwiftData
 
 struct AddWorkoutView: View {
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var store: FitnessStore
+    @Environment(\.modelContext) private var modelContext
 
     @State private var name = ""
     @State private var type: WorkoutType = .strength
@@ -36,17 +37,17 @@ struct AddWorkoutView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.addWorkout(
+                        modelContext.insert(
                             Workout(
                                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                 type: type,
                                 durationMinutes: duration,
                                 caloriesBurned: calories,
                                 date: .now,
-                                exercises: [],
                                 isFavorite: isFavorite
                             )
                         )
+                        try? modelContext.save()
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
