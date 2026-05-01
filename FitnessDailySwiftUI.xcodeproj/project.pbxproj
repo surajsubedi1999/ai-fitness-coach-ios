@@ -26,6 +26,7 @@
 		FD0000000000000000000049 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000048 /* SettingsView.swift */; };
 		FD0000000000000000000051 /* AddWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000050 /* AddWorkoutView.swift */; };
 		FD0000000000000000000053 /* WorkoutListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000052 /* WorkoutListView.swift */; };
+		FD0000000000000000000071 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000070 /* HealthKitManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -49,6 +50,8 @@
 		FD0000000000000000000050 /* AddWorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddWorkoutView.swift; sourceTree = "<group>"; };
 		FD0000000000000000000052 /* WorkoutListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutListView.swift; sourceTree = "<group>"; };
 		FD0000000000000000000054 /* FitnessDailySwiftUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FitnessDailySwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FD0000000000000000000070 /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
+		FD0000000000000000000072 /* FitnessDailySwiftUI.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FitnessDailySwiftUI.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,7 +72,9 @@
 						FD0000000000000000000003 /* Models */,
 						FD0000000000000000000004 /* State */,
 						FD0000000000000000000005 /* Theme */,
+						FD000000000000000000006F /* Services */,
 						FD0000000000000000000006 /* Views */,
+						FD0000000000000000000072 /* FitnessDailySwiftUI.entitlements */,
 						FD0000000000000000000013 /* Products */,
 					);
 					path = FitnessDailySwiftUI;
@@ -110,6 +115,14 @@
 						FD0000000000000000000032 /* FitnessTheme.swift */,
 					);
 					path = Theme;
+					sourceTree = "<group>";
+				};
+		FD000000000000000000006F /* Services */ = {
+					isa = PBXGroup;
+					children = (
+						FD0000000000000000000070 /* HealthKitManager.swift */,
+					);
+					path = Services;
 					sourceTree = "<group>";
 				};
 		FD0000000000000000000006 /* Views */ = {
@@ -274,6 +287,7 @@
 				FD0000000000000000000045 /* AddGoalView.swift in Sources */,
 				FD0000000000000000000047 /* ProgressView.swift in Sources */,
 				FD0000000000000000000049 /* SettingsView.swift in Sources */,
+				FD0000000000000000000071 /* HealthKitManager.swift in Sources */,
 				FD0000000000000000000051 /* AddWorkoutView.swift in Sources */,
 				FD0000000000000000000053 /* WorkoutListView.swift in Sources */,
 			);
@@ -400,6 +414,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitnessDailySwiftUI/FitnessDailySwiftUI.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -407,6 +422,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FitnessDaily;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "FitnessDaily reads your Apple Health activity data to show steps, active calories, exercise minutes, and distance in your dashboard.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -427,6 +443,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitnessDailySwiftUI/FitnessDailySwiftUI.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -434,6 +451,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = FitnessDaily;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "FitnessDaily reads your Apple Health activity data to show steps, active calories, exercise minutes, and distance in your dashboard.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

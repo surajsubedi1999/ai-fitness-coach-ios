@@ -18,12 +18,13 @@ FitnessDailySwiftUI.xcodeproj
 - Settings screen
 - SwiftData persistence for workouts, meals, goals, and daily activity
 - First-launch seed data for demo usability
+- HealthKit read-only sync for today's steps, active energy, exercise minutes, and distance
 
 ## Next Migration Steps
 
 1. Accept the Xcode license if this Mac asks for it.
 2. Run the app on an iPhone simulator.
-3. Add HealthKit service.
+3. Test Apple Health sync on a physical iPhone.
 4. Add Apple Watch workout tracking.
 5. Add Django API client once the backend starts.
 
