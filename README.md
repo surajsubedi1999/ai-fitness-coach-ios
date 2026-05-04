@@ -20,13 +20,30 @@ FitnessDailySwiftUI.xcodeproj
 - First-launch seed data for demo usability
 - HealthKit read-only sync for today's steps, active energy, exercise minutes, and distance
 
+## Django Backend
+
+A Django REST Framework backend lives in `backend/` and mirrors the current SwiftData models: workouts, exercises, meals, fitness goals, and daily activity.
+
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+API root: `http://127.0.0.1:8000/api/`
+
+See `backend/README.md` for endpoints, model fields, and verification commands.
+
 ## Next Migration Steps
 
 1. Accept the Xcode license if this Mac asks for it.
 2. Run the app on an iPhone simulator.
 3. Test Apple Health sync on a physical iPhone.
 4. Add Apple Watch workout tracking.
-5. Add Django API client once the backend starts.
+5. Add Swift API client for the Django backend.
 
 ## Verification Done
 
