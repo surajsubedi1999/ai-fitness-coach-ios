@@ -1,0 +1,72 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# =========================
+# Virtual environment
+# =========================
+venv/
+env/
+ENV/
+.venv/
+
+# =========================
+# Django
+# =========================
+*.log
+db.sqlite3
+db.sqlite3-journal
+
+# Local settings (IMPORTANT)
+local_settings.py
+settings_local.py
+
+# Migrations (optional - only if you regenerate them)
+# If you want to ignore migrations, uncomment below:
+# */migrations/*
+# !*/migrations/__init__.py
+
+# =========================
+# Media & Static files
+# =========================
+media/
+staticfiles/
+static/
+
+# =========================
+# Environment variables
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# IDE / Editor
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# =========================
+# Testing / Coverage
+# =========================
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
+
+# =========================
+# Django secret / runtime
+# =========================
+*.sqlite3
