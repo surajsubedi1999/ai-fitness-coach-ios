@@ -4,20 +4,22 @@ from .models import DailyActivity, Exercise, FitnessGoal, Meal, Workout
 
 
 class ExerciseSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
     class Meta:
         model = Exercise
-        fields = ["id", "workout", "name", "sets", "reps", "created_at", "updated_at"]
-        read_only_fields = ["created_at", "updated_at"]
+        fields = ["id", "workout", "name", "sets", "reps"]
+        read_only_fields = []
 
 
 class WorkoutSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
     exercises = ExerciseSerializer(many=True, read_only=True)
 
     class Meta:
         model = Workout
         fields = [
             "id",
-            "user",
             "name",
             "type",
             "duration_minutes",
@@ -25,18 +27,17 @@ class WorkoutSerializer(serializers.ModelSerializer):
             "date",
             "is_favorite",
             "exercises",
-            "created_at",
-            "updated_at",
         ]
-        read_only_fields = ["created_at", "updated_at"]
+        read_only_fields = []
 
 
 class MealSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
     class Meta:
         model = Meal
         fields = [
             "id",
-            "user",
             "name",
             "type",
             "calories",
@@ -44,20 +45,18 @@ class MealSerializer(serializers.ModelSerializer):
             "carbs",
             "fat",
             "date",
-            "created_at",
-            "updated_at",
         ]
-        read_only_fields = ["created_at", "updated_at"]
+        read_only_fields = []
 
 
 class FitnessGoalSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
     progress = serializers.FloatField(read_only=True)
 
     class Meta:
         model = FitnessGoal
         fields = [
             "id",
-            "user",
             "title",
             "goal_description",
             "target_value",
@@ -68,24 +67,21 @@ class FitnessGoalSerializer(serializers.ModelSerializer):
             "end_date",
             "is_completed",
             "progress",
-            "created_at",
-            "updated_at",
         ]
-        read_only_fields = ["progress", "created_at", "updated_at"]
+        read_only_fields = ["progress"]
 
 
 class DailyActivitySerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
     class Meta:
         model = DailyActivity
         fields = [
             "id",
-            "user",
             "date",
             "steps",
             "active_minutes",
             "calories_burned",
             "distance_kilometers",
-            "created_at",
-            "updated_at",
         ]
-        read_only_fields = ["created_at", "updated_at"]
+        read_only_fields = []

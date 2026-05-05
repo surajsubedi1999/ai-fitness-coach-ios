@@ -69,7 +69,8 @@ struct SettingsView: View {
             do {
                 try await healthKitManager.requestReadAuthorization()
                 let summary = try await healthKitManager.fetchTodaySummary()
-                upsertTodayActivity(with: summary)
+                let activity = upsertTodayActivity(with: summary)
+                await DjangoSyncService.shared.upsert(activity)
 
                 healthSyncMessage = "Synced \(summary.steps.formatted()) steps, \(summary.activeMinutes) active minutes, \(summary.caloriesBurned) calories, and \(summary.distanceKilometers.formatted(.number.precision(.fractionLength(1)))) km."
             } catch {
@@ -81,26 +82,29 @@ struct SettingsView: View {
         }
     }
 
-    private func upsertTodayActivity(with summary: HealthSummary) {
+    private func upsertTodayActivity(with summary: HealthSummary) -> DailyActivity {
         let calendar = Calendar.current
+        let activity: DailyActivity
 
         if let existingActivity = dailyActivities.first(where: { calendar.isDateInToday($0.date) }) {
             existingActivity.steps = summary.steps
             existingActivity.activeMinutes = summary.activeMinutes
             existingActivity.caloriesBurned = summary.caloriesBurned
             existingActivity.distanceKilometers = summary.distanceKilometers
+            activity = existingActivity
         } else {
-            modelContext.insert(
-                DailyActivity(
-                    date: .now,
-                    steps: summary.steps,
-                    activeMinutes: summary.activeMinutes,
-                    caloriesBurned: summary.caloriesBurned,
-                    distanceKilometers: summary.distanceKilometers
-                )
+            let newActivity = DailyActivity(
+                date: .now,
+                steps: summary.steps,
+                activeMinutes: summary.activeMinutes,
+                caloriesBurned: summary.caloriesBurned,
+                distanceKilometers: summary.distanceKilometers
             )
+            modelContext.insert(newActivity)
+            activity = newActivity
         }
 
         try? modelContext.save()
+        return activity
     }
 }

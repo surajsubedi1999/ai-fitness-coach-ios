@@ -37,17 +37,21 @@ struct AddWorkoutView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        modelContext.insert(
-                            Workout(
-                                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                type: type,
-                                durationMinutes: duration,
-                                caloriesBurned: calories,
-                                date: .now,
-                                isFavorite: isFavorite
-                            )
+                        let workout = Workout(
+                            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                            type: type,
+                            durationMinutes: duration,
+                            caloriesBurned: calories,
+                            date: .now,
+                            isFavorite: isFavorite
                         )
+                        modelContext.insert(workout)
                         try? modelContext.save()
+
+                        Task {
+                            await DjangoSyncService.shared.upsert(workout)
+                        }
+
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

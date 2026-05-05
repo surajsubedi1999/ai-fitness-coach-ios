@@ -39,18 +39,22 @@ struct AddMealView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        modelContext.insert(
-                            Meal(
-                                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                type: type,
-                                calories: calories,
-                                protein: protein,
-                                carbs: carbs,
-                                fat: fat,
-                                date: .now
-                            )
+                        let meal = Meal(
+                            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                            type: type,
+                            calories: calories,
+                            protein: protein,
+                            carbs: carbs,
+                            fat: fat,
+                            date: .now
                         )
+                        modelContext.insert(meal)
                         try? modelContext.save()
+
+                        Task {
+                            await DjangoSyncService.shared.upsert(meal)
+                        }
+
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

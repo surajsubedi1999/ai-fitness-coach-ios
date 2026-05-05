@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ProgressDashboardView: View {
+    @Environment(\.modelContext) private var modelContext
     @Query(sort: \FitnessGoal.startDate, order: .reverse) private var goals: [FitnessGoal]
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @State private var isShowingAddGoal = false
@@ -22,6 +23,11 @@ struct ProgressDashboardView: View {
                     ForEach(goals) { goal in
                         GoalRow(goal: goal) {
                             goal.isCompleted.toggle()
+                            try? modelContext.save()
+
+                            Task {
+                                await DjangoSyncService.shared.upsert(goal)
+                            }
                         }
                     }
                 }

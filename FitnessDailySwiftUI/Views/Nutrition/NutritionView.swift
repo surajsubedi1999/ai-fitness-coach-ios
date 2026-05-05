@@ -23,7 +23,15 @@ struct NutritionView: View {
                         MealRow(meal: meal)
                     }
                     .onDelete { offsets in
+                        let deletedIDs = offsets.map { meals[$0].id }
                         offsets.map { meals[$0] }.forEach(modelContext.delete)
+                        try? modelContext.save()
+
+                        Task {
+                            for id in deletedIDs {
+                                await DjangoSyncService.shared.deleteMeal(id: id)
+                            }
+                        }
                     }
                 }
             }

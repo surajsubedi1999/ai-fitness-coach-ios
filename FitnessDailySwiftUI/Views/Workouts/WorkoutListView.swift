@@ -13,7 +13,15 @@ struct WorkoutListView: View {
                     WorkoutRow(workout: workout)
                 }
                 .onDelete { offsets in
+                    let deletedIDs = offsets.map { workouts[$0].id }
                     offsets.map { workouts[$0] }.forEach(modelContext.delete)
+                    try? modelContext.save()
+
+                    Task {
+                        for id in deletedIDs {
+                            await DjangoSyncService.shared.deleteWorkout(id: id)
+                        }
+                    }
                 }
             }
             .listStyle(.insetGrouped)

@@ -27,6 +27,8 @@
 		FD0000000000000000000051 /* AddWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000050 /* AddWorkoutView.swift */; };
 		FD0000000000000000000053 /* WorkoutListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000052 /* WorkoutListView.swift */; };
 		FD0000000000000000000071 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000070 /* HealthKitManager.swift */; };
+		FD0000000000000000000074 /* DjangoAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000073 /* DjangoAPIClient.swift */; };
+		FD0000000000000000000076 /* DjangoSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000075 /* DjangoSyncService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -52,6 +54,8 @@
 		FD0000000000000000000054 /* FitnessDailySwiftUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FitnessDailySwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FD0000000000000000000070 /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
 		FD0000000000000000000072 /* FitnessDailySwiftUI.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FitnessDailySwiftUI.entitlements; sourceTree = "<group>"; };
+		FD0000000000000000000073 /* DjangoAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjangoAPIClient.swift; sourceTree = "<group>"; };
+		FD0000000000000000000075 /* DjangoSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjangoSyncService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -121,6 +125,8 @@
 					isa = PBXGroup;
 					children = (
 						FD0000000000000000000070 /* HealthKitManager.swift */,
+						FD0000000000000000000073 /* DjangoAPIClient.swift */,
+						FD0000000000000000000075 /* DjangoSyncService.swift */,
 					);
 					path = Services;
 					sourceTree = "<group>";
@@ -288,6 +294,8 @@
 				FD0000000000000000000047 /* ProgressView.swift in Sources */,
 				FD0000000000000000000049 /* SettingsView.swift in Sources */,
 				FD0000000000000000000071 /* HealthKitManager.swift in Sources */,
+				FD0000000000000000000074 /* DjangoAPIClient.swift in Sources */,
+				FD0000000000000000000076 /* DjangoSyncService.swift in Sources */,
 				FD0000000000000000000051 /* AddWorkoutView.swift in Sources */,
 				FD0000000000000000000053 /* WorkoutListView.swift in Sources */,
 			);

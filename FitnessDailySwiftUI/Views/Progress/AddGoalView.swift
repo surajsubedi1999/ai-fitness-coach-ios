@@ -39,20 +39,24 @@ struct AddGoalView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        modelContext.insert(
-                            FitnessGoal(
-                                title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-                                goalDescription: description.isEmpty ? "Personal fitness goal" : description,
-                                targetValue: targetValue,
-                                currentValue: currentValue,
-                                unit: unit.isEmpty ? "units" : unit,
-                                type: type,
-                                startDate: .now,
-                                endDate: .now.addingTimeInterval(604_800),
-                                isCompleted: false
-                            )
+                        let goal = FitnessGoal(
+                            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                            goalDescription: description.isEmpty ? "Personal fitness goal" : description,
+                            targetValue: targetValue,
+                            currentValue: currentValue,
+                            unit: unit.isEmpty ? "units" : unit,
+                            type: type,
+                            startDate: .now,
+                            endDate: .now.addingTimeInterval(604_800),
+                            isCompleted: false
                         )
+                        modelContext.insert(goal)
                         try? modelContext.save()
+
+                        Task {
+                            await DjangoSyncService.shared.upsert(goal)
+                        }
+
                         dismiss()
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
