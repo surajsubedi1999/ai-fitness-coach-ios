@@ -1,12 +1,17 @@
 from rest_framework import viewsets
-
-from .models import DailyActivity, Exercise, FitnessGoal, Meal, Workout
+from django.contrib.auth.models import User
+from .models import (
+    Workout, Exercise, Meal, FitnessGoal, DailyActivity, 
+    RecoveryStatus, RecoveryRecommendation,
+    MealPlan, MealRecipe, DailyLog, MacroBurn, UserPreferences,
+    Insight, Goal, WorkoutEffectiveness, RecoveryCorrelation
+)
 from .serializers import (
-    DailyActivitySerializer,
-    ExerciseSerializer,
-    FitnessGoalSerializer,
-    MealSerializer,
-    WorkoutSerializer,
+    WorkoutSerializer, ExerciseSerializer, MealSerializer, FitnessGoalSerializer,
+    DailyActivitySerializer, RecoveryStatusSerializer, RecoveryRecommendationSerializer,
+    MealPlanSerializer, MealRecipeSerializer, DailyLogSerializer, MacroBurnSerializer,
+    UserPreferencesSerializer, InsightSerializer, GoalSerializer,
+    WorkoutEffectivenessSerializer, RecoveryCorrelationSerializer
 )
 
 
