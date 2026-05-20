@@ -1,16 +1,18 @@
-from rest_framework import viewsets
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
 from django.contrib.auth.models import User
 from .models import Friend, Challenge, ChallengeProgress, LeaderboardEntry, Achievement, AchievementRecord
 from .serializers import FriendSerializer, ChallengeSerializer, ChallengeProgressSerializer, \
     LeaderboardEntrySerializer, AchievementSerializer, AchievementRecordSerializer
 from rest_framework.response import Response
+from django.utils import timezone
 from datetime import timedelta
 
 
 class FriendViewSet(viewsets.ModelViewSet):
     """
     Friends API
-    
+
     Manage friend connections.
     """
     queryset = Friend.objects.all()
@@ -25,17 +27,17 @@ class FriendViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def list_friends(self, request):
         """Get friend list."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         friends = Friend.objects.filter(
             user=user,
             status='active'
         )
-        
+
         return Response({
             'friends': [
                 {
                     'id': str(friend.id),
-                    'username': friend.friend.username,
+                    'username': friend.friend.username if friend.friend else 'Unknown',
                     'last_active': friend.last_active.strftime('%Y-%m-%d %H:%M')
                 }
                 for friend in friends
@@ -48,7 +50,7 @@ class FriendViewSet(viewsets.ModelViewSet):
         friend = self.get_object()
         friend.status = 'removed'
         friend.save()
-        
+
         return Response({
             'message': 'Friend removed'
         })
@@ -57,7 +59,7 @@ class FriendViewSet(viewsets.ModelViewSet):
 class ChallengeViewSet(viewsets.ModelViewSet):
     """
     Challenges API
-    
+
     Create and join social fitness challenges.
     """
     queryset = Challenge.objects.all()
@@ -70,22 +72,22 @@ class ChallengeViewSet(viewsets.ModelViewSet):
         return queryset.filter(user=user) if user.is_authenticated else queryset
 
     def perform_create(self, serializer):
-        """Create challenge for authenticated user."""
-        Challenge.objects.create(
-            user=self.request.user,
-            **serializer.validated_data
-        )
+        """Create challenge for authenticated user when available."""
+        user = self.request.user if self.request.user.is_authenticated else None
+        serializer.save(user=user)
 
     @action(detail=True, methods=['post'])
     def join(self, request, pk=None):
         """Join challenge."""
         challenge = self.get_object()
-        
+
         participants = challenge.participants if isinstance(challenge.participants, list) else []
-        participants.append(request.user.username)
-        
+        username = request.user.username if request.user.is_authenticated else 'guest'
+        if username not in participants:
+            participants.append(username)
+
         Challenge.objects.filter(id=pk).update(participants=participants)
-        
+
         return Response({
             'message': f'Joined challenge {challenge.name}',
             'challenge': challenge
@@ -95,7 +97,7 @@ class ChallengeViewSet(viewsets.ModelViewSet):
     def activity(self, request, pk=None):
         """Get challenge progress and activity."""
         challenge = self.get_object()
-        
+
         return Response({
             'challenge': challenge.name,
             'participants': challenge.participants,
@@ -108,7 +110,7 @@ class ChallengeViewSet(viewsets.ModelViewSet):
 class ChallengeProgressViewSet(viewsets.ModelViewSet):
     """
     Challenge Progress API
-    
+
     Track individual progress in challenges.
     """
     queryset = ChallengeProgress.objects.all()
@@ -120,44 +122,53 @@ class ChallengeProgressViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return queryset.filter(user=user) if user.is_authenticated else queryset
 
-    def perform_create(self, request):
+    def create(self, request, *args, **kwargs):
         """Update or create progress."""
-        challenge = request.data.get('challenge')
+        challenge_id = request.data.get('challenge')
         progress = request.data.get('progress', {})
-        
+        user = request.user if request.user.is_authenticated else None
+        try:
+            challenge = Challenge.objects.get(id=challenge_id)
+        except (Challenge.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Valid challenge id is required'}, status=status.HTTP_400_BAD_REQUEST)
+
         current_progress = ChallengeProgress.objects.filter(
             challenge=challenge,
-            user=request.user
+            user=user,
         ).first()
-        
+
+        value = progress.get('value', request.data.get('value', 0))
         if current_progress:
-            ChallengeProgress.objects.filter(id=current_progress.id).update(
-                current_value=progress.get('value', current_progress.current_value),
-                last_updated=request.created_at or timezone.now()
-            )
+            current_progress.current_value = value
+            current_progress.last_updated = timezone.now()
+            current_progress.is_completed = bool(progress.get('completed', request.data.get('completed', False)))
+            current_progress.save()
+            instance = current_progress
         else:
-            ChallengeProgress.objects.create(
+            instance = ChallengeProgress.objects.create(
                 challenge=challenge,
-                user=request.user,
-                current_value=progress.get('value', 0),
-                target_value=challenge.target_value if hasattr(challenge, 'target_value') else 100,
-                last_updated=request.created_at or timezone.now()
+                user=user,
+                current_value=value,
+                target_value=challenge.target_value,
+                last_updated=timezone.now(),
+                is_completed=bool(progress.get('completed', request.data.get('completed', False))),
             )
-        
+
         return Response({
-            'message': 'Progress updated'
-        })
+            'message': 'Progress updated',
+            'progress': ChallengeProgressSerializer(instance).data,
+        }, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['get'])
     def rank(self, request, pk=None):
         """Get rank in challenge."""
         progress = self.get_object()
-        
+
         rankings = LeaderboardEntry.objects.filter(
             challenge=progress.challenge,
             score__gte=progress.current_value
         ).count()
-        
+
         return Response({
             'rank': rankings + 1,
             'score': float(progress.current_value)
@@ -167,7 +178,7 @@ class ChallengeProgressViewSet(viewsets.ModelViewSet):
 class LeaderboardViewSet(viewsets.ModelViewSet):
     """
     Leaderboard API
-    
+
     Get challenge rankings.
     """
     queryset = LeaderboardEntry.objects.all()
@@ -179,17 +190,17 @@ class LeaderboardViewSet(viewsets.ModelViewSet):
         """Get leaderboard for specific challenge."""
         challenge = request.query_params.get('challenge')
         limit = request.query_params.get('limit', 10)
-        
+
         entries = LeaderboardEntry.objects.filter(
-            challenge=challenge
-        ).order_by('-score')[:limit]
-        
+            challenge_id=challenge
+        ).order_by('-score')[:int(limit)]
+
         return Response({
             'challenge': challenge,
             'leaderboard': [
                 {
                     'rank': e.rank,
-                    'username': e.user.username,
+                    'username': e.user.username if e.user else 'Anonymous',
                     'score': float(e.score),
                     'points_earned': e.points_earned
                 }
@@ -201,7 +212,7 @@ class LeaderboardViewSet(viewsets.ModelViewSet):
 class AchievementViewSet(viewsets.ModelViewSet):
     """
     Achievements API
-    
+
     Track and manage achievements/badges.
     """
     queryset = Achievement.objects.all()
@@ -211,9 +222,9 @@ class AchievementViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def owned(self, request):
         """Get earned achievements."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         owned = Achievement.objects.filter(user=user)
-        
+
         return Response({
             'achievements': [
                 {
@@ -232,24 +243,27 @@ class AchievementViewSet(viewsets.ModelViewSet):
     def claim(self, request):
         """Claim achievement."""
         achievement = request.data.get('achievement')
-        
+
         existing = Achievement.objects.filter(
             name=achievement,
-            user=request.user
+            user=request.user if request.user.is_authenticated else None
         ).first()
-        
+
         if existing:
             return Response({
                 'error': 'Already claimed'
             }, status=400)
-        
+
         Achievement.objects.create(
-            user=request.user,
+            user=request.user if request.user.is_authenticated else None,
             name=achievement,
+            description=request.data.get('description', f'Achievement claimed: {achievement}'),
+            icon=request.data.get('icon', 'star.fill'),
+            rarity=request.data.get('rarity', 'common'),
+            category=request.data.get('category', 'fitness'),
             criteria=request.data.get('criteria', {}),
-            claimed_at=timezone.now()
         )
-        
+
         return Response({
             'message': 'Achievement claimed!',
             'achievement': achievement
@@ -259,7 +273,7 @@ class AchievementViewSet(viewsets.ModelViewSet):
     def details(self, request, pk=None):
         """Get achievement details."""
         achievement = self.get_object()
-        
+
         return Response({
             'name': achievement.name,
             'description': achievement.description,
@@ -273,7 +287,7 @@ class AchievementViewSet(viewsets.ModelViewSet):
 class AchievementRecordViewSet(viewsets.ModelViewSet):
     """
     Achievement Records API
-    
+
     Track all achievement records.
     """
     queryset = AchievementRecord.objects.all()
@@ -283,9 +297,9 @@ class AchievementRecordViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def user(self, request):
         """Get all achievements for user."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         records = AchievementRecord.objects.filter(user=user)
-        
+
         return Response({
             'records': [
                 {
@@ -302,7 +316,7 @@ class AchievementRecordViewSet(viewsets.ModelViewSet):
     def details(self, request, pk=None):
         """Get achievement record details."""
         record = self.get_object()
-        
+
         return Response({
             'type': record.type,
             'name': record.name,

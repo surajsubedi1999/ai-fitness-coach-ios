@@ -111,9 +111,9 @@ enum DjangoAPIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            "The Django API returned an invalid response."
-        case .requestFailed(let statusCode, let body):
-            "Django API request failed with HTTP \(statusCode): \(body)"
+            "Something went wrong while syncing. Please try again."
+        case .requestFailed(_, let body):
+            body.isEmpty ? "Sync failed. Please try again." : body
         }
     }
 }
@@ -202,6 +202,10 @@ final class DjangoAPIClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept-Encoding")
+
+        if let token = UserDefaults.standard.string(forKey: "djangoAuthToken"), !token.isEmpty {
+            request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
+        }
 
         if let body {
             request.httpBody = try encoder.encode(body)

@@ -19,11 +19,12 @@ def call_ollama(prompt: str) -> Dict[str, Any]:
                 "model": OLLAMA_MODEL,
                 "prompt": prompt,
                 "stream": False,
+                "think": False,
                 "format": "json"
             },
             timeout=30
         )
-        
+
         if response.status_code == 200:
             data = response.json()
             return {
@@ -52,6 +53,59 @@ def call_ollama(prompt: str) -> Dict[str, Any]:
         }
 
 
+
+def call_ollama_text(prompt: str, timeout: int = 60) -> Dict[str, Any]:
+    """Call local Ollama for conversational text output. No paid OpenAI APIs."""
+    try:
+        response = requests.post(
+            f"{OLLAMA_HOST}/api/generate",
+            json={
+                "model": OLLAMA_MODEL,
+                "prompt": prompt,
+                "stream": False,
+                "think": False,
+                "options": {
+                    "temperature": 0.25,
+                    "top_p": 0.85,
+                    "num_ctx": 4096,
+                    "num_predict": 220,
+                },
+            },
+            timeout=timeout,
+        )
+
+        if response.status_code == 200:
+            data = response.json()
+            return {
+                "response": data.get("response", "").strip(),
+                "error": None,
+                "model": OLLAMA_MODEL,
+            }
+
+        return {
+            "response": "",
+            "error": f"HTTP {response.status_code}: {response.text}",
+            "model": OLLAMA_MODEL,
+        }
+    except requests.exceptions.ConnectionError:
+        return {
+            "response": "",
+            "error": "Ollama connection refused - is it running?",
+            "model": OLLAMA_MODEL,
+        }
+    except requests.exceptions.Timeout:
+        return {
+            "response": "",
+            "error": "Ollama request timed out",
+            "model": OLLAMA_MODEL,
+        }
+    except Exception as e:
+        return {
+            "response": "",
+            "error": str(e),
+            "model": OLLAMA_MODEL,
+        }
+
 def call_ollama_recovery_analysis(
     workout_name: str,
     duration_minutes: int,
@@ -78,24 +132,24 @@ Provide JSON response:
   "tips": ["<tip1>", "<tip2>"]
 }}
 """
-    
+
     result = call_ollama(prompt)
-    
+
     if result["error"] is None and result["response"]:
         try:
             analysis = json.loads(result["response"])
             return analysis
         except json.JSONDecodeError:
             pass
-    
+
     # Fallback to rule-based logic if Ollama unavailable
     recent_volume = min(recent_workload, 100)
     sleep_score = sleep_quality / 8.0
     hrv_score = hrv_trend_score or 70
-    
+
     score = (100 - recent_volume * 0.3) + (sleep_score * 40) + (hrv_score * 30)
     score = max(0, min(100, score))
-    
+
     if score < 40:
         action = "rest_day"
         reasoning = "High recent workload and/or poor sleep - prioritize recovery"
@@ -108,7 +162,7 @@ Provide JSON response:
     else:
         action = "increase_intensity"
         reasoning = "Excellent recovery - consider progressive overload"
-    
+
     return {
         "recovery_score": round(score, 1),
         "recommendation": action,
@@ -135,7 +189,7 @@ def call_ollama_nutrition_targets(
     """
     bmr = 10 * weight_kg + 6.25 * (height_inches * 2.54) * (1 if gender == 'male' else 0) - 5 * age + (5 if gender == 'male' else -160)
     tdee = bmr + workout_burn
-    
+
     prompt = f"""Calculate personalized nutrition targets:
 - User: {username}, goal: {goal}
 - BMR: {bmr:.1f}
@@ -154,16 +208,16 @@ Provide JSON response:
   "reasoning": "<explanation>"
 }}
 """
-    
+
     result = call_ollama(prompt)
-    
+
     if result["error"] is None and result["response"]:
         try:
             budget = json.loads(result["response"])
             return budget
         except json.JSONDecodeError:
             pass
-    
+
     # Fallback to standard formulas
     if goal == "lose_weight":
         target_calories = tdee * 0.8
@@ -171,11 +225,11 @@ Provide JSON response:
         target_calories = tdee * 1.1
     else:
         target_calories = tdee
-    
+
     protein_grams = target_calories * 0.3 / 4
     carbs_grams = target_calories * 0.45 / 4
     fat_grams = target_calories * 0.25 / 9
-    
+
     return {
         "target_calories": int(target_calories),
         "protein_grams": int(protein_grams),
@@ -221,16 +275,16 @@ Return top 5 recipe suggestions in JSON:
   ...
 ]
 """
-    
+
     result = call_ollama(prompt)
-    
+
     if result["error"] is None and result["response"]:
         try:
             recipes = json.loads(result["response"])
             return recipes[:5] if isinstance(recipes, list) else []
         except json.JSONDecodeError:
             pass
-    
+
     # Fallback: return placeholder recipes from database
     return [
         {
@@ -282,19 +336,19 @@ Generate 3-5 actionable insights in JSON:
   ...
 ]
 """
-    
+
     result = call_ollama(prompt)
-    
+
     if result["error"] is None and result["response"]:
         try:
             insights = json.loads(result["response"])
             return insights if isinstance(insights, list) else []
         except json.JSONDecodeError:
             pass
-    
+
     # Fallback to rule-based insights
     insights = []
-    
+
     best_days = sorted(workouts_by_day.items(), key=lambda x: x[1], reverse=True)[:2]
     if best_days:
         days = [d[0] for d in best_days]
@@ -304,7 +358,7 @@ Generate 3-5 actionable insights in JSON:
             "chart_data": [{"day": d[0], "intensity": d[1]} for d in best_days],
             "actionable": "Schedule heavy compounds on these days"
         })
-    
+
     effective_exercises = sorted(exercise_totals.items(), key=lambda x: x[1], reverse=True)[:3]
     if effective_exercises:
         insights.append({
@@ -313,5 +367,5 @@ Generate 3-5 actionable insights in JSON:
             "chart_data": [{"name": e.split('+')[0], "effectiveness": e.split('+')[1]} for e in effective_exercises[:3]],
             "actionable": "Prioritize these exercises in future sessions"
         })
-    
+
     return insights

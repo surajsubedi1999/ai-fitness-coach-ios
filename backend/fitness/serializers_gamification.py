@@ -20,9 +20,9 @@ class BadgeSerializer(serializers.ModelSerializer):
 
 
 class BadgeUserSerializer(serializers.ModelSerializer):
-    user_username = serializers.ReadOnlyField(source='user__username')
-    badge_name = serializers.ReadOnlyField(source='badge__name')
-    
+    user_username = serializers.ReadOnlyField(source='user.username')
+    badge_name = serializers.ReadOnlyField(source='badge.name')
+
     class Meta:
         model = BadgeUser
         fields = ['id', 'user', 'user_username', 'badge', 'badge_name',

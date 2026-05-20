@@ -4,9 +4,9 @@ from .models import Friend, Challenge, ChallengeProgress, LeaderboardEntry, Achi
 
 
 class FriendSerializer(serializers.ModelSerializer):
-    friend_username = serializers.ReadOnlyField(source='friend__username')
-    user_username = serializers.ReadOnlyField(source='user__username')
-    
+    friend_username = serializers.ReadOnlyField(source='friend.username')
+    user_username = serializers.ReadOnlyField(source='user.username')
+
     class Meta:
         model = Friend
         fields = ['id', 'user', 'friend', 'friend_username', 'user_username',
@@ -15,8 +15,8 @@ class FriendSerializer(serializers.ModelSerializer):
 
 
 class ChallengeSerializer(serializers.ModelSerializer):
-    created_by = serializers.ReadOnlyField(source='user__username')
-    
+    created_by = serializers.ReadOnlyField(source='user.username')
+
     class Meta:
         model = Challenge
         fields = ['id', 'user', 'name', 'description', 'goal_type', 'goal_target',
@@ -26,9 +26,9 @@ class ChallengeSerializer(serializers.ModelSerializer):
 
 
 class ChallengeProgressSerializer(serializers.ModelSerializer):
-    user_username = serializers.ReadOnlyField(source='user__username')
-    challenge_name = serializers.ReadOnlyField(source='challenge__name')
-    
+    user_username = serializers.ReadOnlyField(source='user.username')
+    challenge_name = serializers.ReadOnlyField(source='challenge.name')
+
     class Meta:
         model = ChallengeProgress
         fields = ['id', 'challenge', 'user', 'user_username', 'challenge_name',
@@ -38,9 +38,9 @@ class ChallengeProgressSerializer(serializers.ModelSerializer):
 
 
 class LeaderboardEntrySerializer(serializers.ModelSerializer):
-    user_username = serializers.ReadOnlyField(source='user__username')
-    challenge_name = serializers.ReadOnlyField(source='challenge__name')
-    
+    user_username = serializers.ReadOnlyField(source='user.username')
+    challenge_name = serializers.ReadOnlyField(source='challenge.name')
+
     class Meta:
         model = LeaderboardEntry
         fields = ['id', 'challenge', 'challenge_name', 'user', 'user_username',
@@ -49,8 +49,8 @@ class LeaderboardEntrySerializer(serializers.ModelSerializer):
 
 
 class AchievementSerializer(serializers.ModelSerializer):
-    claimed_by = serializers.ReadOnlyField(source='user__username')
-    
+    claimed_by = serializers.ReadOnlyField(source='user.username')
+
     class Meta:
         model = Achievement
         fields = ['id', 'user', 'claimed_by', 'name', 'description', 'icon',
@@ -59,8 +59,8 @@ class AchievementSerializer(serializers.ModelSerializer):
 
 
 class AchievementRecordSerializer(serializers.ModelSerializer):
-    user_username = serializers.ReadOnlyField(source='user__username')
-    
+    user_username = serializers.ReadOnlyField(source='user.username')
+
     class Meta:
         model = AchievementRecord
         fields = ['id', 'user', 'user_username', 'type', 'name', 'details',

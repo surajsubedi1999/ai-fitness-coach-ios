@@ -2,14 +2,21 @@ from rest_framework import serializers
 from .models import WorkoutPlan, ExerciseLibrary, WorkoutSession
 
 
-class WorkoutPlanSerializer(serializers.ModelSerializer):
+class ClientOwnedUUIDModelSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
+    def create(self, validated_data):
+        return self.Meta.model.objects.create(**validated_data)
+
+
+class WorkoutPlanSerializer(ClientOwnedUUIDModelSerializer):
     class Meta:
         model = WorkoutPlan
         fields = ['id', 'user', 'name', 'description', 'exercises_json',
                   'difficulty', 'duration_minutes', 'equipment_required',
                   'warmup_exercises', 'cooldown_exercises', 'tags',
                   'is_featured', 'created_at']
-        read_only_fields = ['id']
+        read_only_fields = ['user']
 
 
 class ExerciseLibrarySerializer(serializers.ModelSerializer):
@@ -23,16 +30,16 @@ class ExerciseLibrarySerializer(serializers.ModelSerializer):
         read_only_fields = ['id']
 
 
-class WorkoutSessionSerializer(serializers.ModelSerializer):
-    workout_plan_name = serializers.ReadOnlyField(source='workout_plan__name')
-    
+class WorkoutSessionSerializer(ClientOwnedUUIDModelSerializer):
+    workout_plan_name = serializers.ReadOnlyField(source='workout_plan.name')
+
     class Meta:
         model = WorkoutSession
         fields = ['id', 'user', 'workout_plan', 'workout_plan_name',
                   'exercises_completed', 'actual_sets', 'actual_reps',
                   'notes', 'date_completed', 'duration_minutes',
                   'rating', 'perceived_exhaustion', 'completion_rate']
-        read_only_fields = ['id', 'date_completed']
+        read_only_fields = ['user', 'date_completed']
 
 
 class WorkoutGenerateSerializer(serializers.Serializer):

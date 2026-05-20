@@ -29,6 +29,11 @@
 		FD0000000000000000000071 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000070 /* HealthKitManager.swift */; };
 		FD0000000000000000000074 /* DjangoAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000073 /* DjangoAPIClient.swift */; };
 		FD0000000000000000000076 /* DjangoSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000075 /* DjangoSyncService.swift */; };
+		FD0000000000000000000081 /* AICoachService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000080 /* AICoachService.swift */; };
+		FD0000000000000000000084 /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000083 /* CoachView.swift */; };
+		FD0000000000000000000086 /* AccountSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000085 /* AccountSession.swift */; };
+		FD0000000000000000000088 /* AppShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000087 /* AppShellView.swift */; };
+		FD0000000000000000000090 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000089 /* AuthView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,6 +61,11 @@
 		FD0000000000000000000072 /* FitnessDailySwiftUI.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FitnessDailySwiftUI.entitlements; sourceTree = "<group>"; };
 		FD0000000000000000000073 /* DjangoAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjangoAPIClient.swift; sourceTree = "<group>"; };
 		FD0000000000000000000075 /* DjangoSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DjangoSyncService.swift; sourceTree = "<group>"; };
+		FD0000000000000000000080 /* AICoachService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICoachService.swift; sourceTree = "<group>"; };
+		FD0000000000000000000083 /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
+		FD0000000000000000000085 /* AccountSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSession.swift; sourceTree = "<group>"; };
+		FD0000000000000000000087 /* AppShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellView.swift; sourceTree = "<group>"; };
+		FD0000000000000000000089 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +99,7 @@
 					children = (
 						FD0000000000000000000014 /* FitnessDailyApp.swift */,
 						FD0000000000000000000016 /* RootTabView.swift */,
+						FD0000000000000000000087 /* AppShellView.swift */,
 					);
 					path = App;
 					sourceTree = "<group>";
@@ -127,6 +138,8 @@
 						FD0000000000000000000070 /* HealthKitManager.swift */,
 						FD0000000000000000000073 /* DjangoAPIClient.swift */,
 						FD0000000000000000000075 /* DjangoSyncService.swift */,
+						FD0000000000000000000080 /* AICoachService.swift */,
+						FD0000000000000000000085 /* AccountSession.swift */,
 					);
 					path = Services;
 					sourceTree = "<group>";
@@ -135,7 +148,9 @@
 					isa = PBXGroup;
 					children = (
 						FD0000000000000000000007 /* Components */,
+						FD0000000000000000000091 /* Auth */,
 						FD0000000000000000000008 /* Dashboard */,
+						FD0000000000000000000082 /* Coach */,
 						FD0000000000000000000009 /* Nutrition */,
 						FD0000000000000000000010 /* Progress */,
 						FD0000000000000000000011 /* Settings */,
@@ -153,12 +168,28 @@
 					path = Components;
 					sourceTree = "<group>";
 				};
+		FD0000000000000000000091 /* Auth */ = {
+					isa = PBXGroup;
+					children = (
+						FD0000000000000000000089 /* AuthView.swift */,
+					);
+					path = Auth;
+					sourceTree = "<group>";
+				};
 		FD0000000000000000000008 /* Dashboard */ = {
 					isa = PBXGroup;
 					children = (
 						FD0000000000000000000038 /* DashboardView.swift */,
 					);
 					path = Dashboard;
+					sourceTree = "<group>";
+				};
+		FD0000000000000000000082 /* Coach */ = {
+					isa = PBXGroup;
+					children = (
+						FD0000000000000000000083 /* CoachView.swift */,
+					);
+					path = Coach;
 					sourceTree = "<group>";
 				};
 		FD0000000000000000000009 /* Nutrition */ = {
@@ -296,6 +327,11 @@
 				FD0000000000000000000071 /* HealthKitManager.swift in Sources */,
 				FD0000000000000000000074 /* DjangoAPIClient.swift in Sources */,
 				FD0000000000000000000076 /* DjangoSyncService.swift in Sources */,
+				FD0000000000000000000081 /* AICoachService.swift in Sources */,
+				FD0000000000000000000084 /* CoachView.swift in Sources */,
+				FD0000000000000000000086 /* AccountSession.swift in Sources */,
+				FD0000000000000000000088 /* AppShellView.swift in Sources */,
+				FD0000000000000000000090 /* AuthView.swift in Sources */,
 				FD0000000000000000000051 /* AddWorkoutView.swift in Sources */,
 				FD0000000000000000000053 /* WorkoutListView.swift in Sources */,
 			);

@@ -1,15 +1,18 @@
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from django.contrib.auth.models import User
 from .models import Streak, Badge, BadgeUser, AchievementRecord
 from .serializers import StreakSerializer, BadgeSerializer, BadgeUserSerializer, AchievementRecordSerializer
 from rest_framework.response import Response
+from django.db.models import Sum
+from django.utils import timezone
 from datetime import timedelta, date
 
 
 class StreakViewSet(viewsets.ModelViewSet):
     """
     Streaks API
-    
+
     Track and manage activity streaks.
     """
     queryset = Streak.objects.all()
@@ -24,12 +27,12 @@ class StreakViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def active(self, request):
         """Get active streaks."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         active = Streak.objects.filter(
             user=user,
-            is_active=True
+            ended_at__isnull=True
         )
-        
+
         return Response({
             'streaks': [
                 {
@@ -47,27 +50,27 @@ class StreakViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'])
     def extend(self, request):
         """Extend streak."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         activity_type = request.data.get('type', 'workouts')
-        
+
         # Check if user was active today
         today = date.today()
         last_streak = Streak.objects.filter(
             user=user,
             activity_type=activity_type,
-            is_active=True
+            ended_at__isnull=True
         ).first()
-        
+
         if last_streak and last_streak.consecutive_days == 1:
             last_streak.consecutive_days = 2
             last_streak.last_activity = timezone.now()
             last_streak.save()
-            
+
             return Response({
                 'message': 'Streak extended!',
                 'streak_count': last_streak.consecutive_days
             })
-        
+
         return Response({
             'message': 'Already active or streak > 1 day',
             'streak_count': last_streak.consecutive_days if last_streak else 0
@@ -76,9 +79,9 @@ class StreakViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def all(self, request):
         """Get all streaks for user."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         streaks = Streak.objects.filter(user=user)
-        
+
         return Response({
             'streaks': [
                 {
@@ -97,7 +100,7 @@ class StreakViewSet(viewsets.ModelViewSet):
 class BadgeViewSet(viewsets.ModelViewSet):
     """
     Badges API
-    
+
     Manage badge definitions and claims.
     """
     queryset = Badge.objects.filter(is_active=True)
@@ -110,7 +113,7 @@ class BadgeViewSet(viewsets.ModelViewSet):
         badges = Badge.objects.filter(
             is_active=True
         )
-        
+
         return Response({
             'badges': [
                 {
@@ -131,36 +134,39 @@ class BadgeViewSet(viewsets.ModelViewSet):
     def claim(self, request, pk=None):
         """Claim badge."""
         badge = self.get_object()
-        user = request.user
-        
+        user = request.user if request.user.is_authenticated else None
+
         existing = BadgeUser.objects.filter(
             user=user,
             badge=badge
         ).first()
-        
+
         if existing:
             return Response({
                 'error': 'Already claimed'
             }, status=400)
-        
+
         # Check criteria
         criteria = badge.criteria
-        if 'streak' in criteria:
+        required_streak = criteria.get('streak') if isinstance(criteria, dict) else None
+        if required_streak:
             streak_count = Streak.objects.filter(
-                user=user,
-                activity_type=criteria['streak']
-            ).aggregate(count=Sum('consecutive_days'))['count']
-            if streak_count < criteria['streak']:
+                user=user
+            ).aggregate(count=Sum('consecutive_days'))['count'] or 0
+            try:
+                required_days = int(required_streak)
+            except (TypeError, ValueError):
+                required_days = badge.requirements
+            if streak_count < required_days:
                 return Response({
-                    'error': f'Need {criteria["streak"]} day streaks'
+                    'error': f'Need {required_days} streak days'
                 }, status=400)
-        
+
         BadgeUser.objects.create(
             user=user,
             badge=badge,
-            earned_at=timezone.now()
         )
-        
+
         return Response({
             'message': 'Badge claimed!',
             'badge': badge.name
@@ -169,9 +175,9 @@ class BadgeViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def earned(self, request):
         """Get earned badges for user."""
-        user = request.user
+        user = request.user if request.user.is_authenticated else None
         earned = BadgeUser.objects.filter(user=user)
-        
+
         return Response({
             'badges': [
                 {
@@ -190,7 +196,7 @@ class BadgeViewSet(viewsets.ModelViewSet):
     def details(self, request, pk=None):
         """Get badge details."""
         badge = self.get_object()
-        
+
         return Response({
             'name': badge.name,
             'description': badge.description,
@@ -205,7 +211,7 @@ class BadgeViewSet(viewsets.ModelViewSet):
 class BadgeUserViewSet(viewsets.ModelViewSet):
     """
     Badge User Relationships API
-    
+
     Track badge ownership.
     """
     queryset = BadgeUser.objects.all()
@@ -221,7 +227,7 @@ class BadgeUserViewSet(viewsets.ModelViewSet):
 class AchievementRecordViewSet(viewsets.ModelViewSet):
     """
     Achievement Records API
-    
+
     Track all achievement records.
     """
     queryset = AchievementRecord.objects.all()
@@ -233,7 +239,7 @@ class AchievementRecordViewSet(viewsets.ModelViewSet):
         """Get recent achievements."""
         limit = request.query_params.get('limit', 10)
         records = AchievementRecord.objects.all()[:limit]
-        
+
         return Response({
             'records': [
                 {
@@ -250,7 +256,7 @@ class AchievementRecordViewSet(viewsets.ModelViewSet):
     def details(self, request, pk=None):
         """Get achievement record details."""
         record = self.get_object()
-        
+
         return Response({
             'type': record.type,
             'name': record.name,

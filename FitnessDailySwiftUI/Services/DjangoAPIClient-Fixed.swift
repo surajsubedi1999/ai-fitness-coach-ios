@@ -194,9 +194,9 @@ enum DjangoAPIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            "The Django API returned an invalid response."
-        case .requestFailed(let statusCode, let body):
-            "Django API request failed with HTTP \(statusCode): \(body)"
+            "Something went wrong while syncing. Please try again."
+        case .requestFailed(_, let body):
+            body.isEmpty ? "Sync failed. Please try again." : body
         }
     }
 }

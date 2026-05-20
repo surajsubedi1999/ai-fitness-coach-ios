@@ -11,17 +11,20 @@ struct MetricCard: View {
             Image(systemName: systemImage)
                 .font(.title3)
                 .foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(tint.opacity(0.14), in: Circle())
 
             Text(value)
                 .font(.title2.weight(.bold))
                 .foregroundStyle(.primary)
 
-            Text(title)
-                .font(.footnote)
+            Text(title.uppercased())
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .tracking(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(FitnessTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .productCard()
     }
 }

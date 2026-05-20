@@ -19,7 +19,7 @@ final class DjangoSyncService {
             try await refreshDailyActivities(in: modelContext)
             try modelContext.save()
         } catch {
-            print("Django refresh failed:", error.localizedDescription)
+            print("Sync refresh failed:", error.localizedDescription)
         }
     }
 
@@ -45,7 +45,7 @@ final class DjangoSyncService {
                 try await api.upsertDailyActivity(DailyActivityDTO(activity))
             }
         } catch {
-            print("Django local snapshot upload failed:", error.localizedDescription)
+            print("Sync upload failed:", error.localizedDescription)
         }
     }
 
@@ -53,7 +53,7 @@ final class DjangoSyncService {
         do {
             try await api.upsertWorkout(WorkoutDTO(workout))
         } catch {
-            print("Django workout upsert failed:", error.localizedDescription)
+            print("Workout sync failed:", error.localizedDescription)
         }
     }
 
@@ -61,7 +61,7 @@ final class DjangoSyncService {
         do {
             try await api.upsertMeal(MealDTO(meal))
         } catch {
-            print("Django meal upsert failed:", error.localizedDescription)
+            print("Meal sync failed:", error.localizedDescription)
         }
     }
 
@@ -69,7 +69,7 @@ final class DjangoSyncService {
         do {
             try await api.upsertGoal(FitnessGoalDTO(goal))
         } catch {
-            print("Django goal upsert failed:", error.localizedDescription)
+            print("Goal sync failed:", error.localizedDescription)
         }
     }
 
@@ -77,7 +77,7 @@ final class DjangoSyncService {
         do {
             try await api.upsertDailyActivity(DailyActivityDTO(dailyActivity))
         } catch {
-            print("Django activity upsert failed:", error.localizedDescription)
+            print("Activity sync failed:", error.localizedDescription)
         }
     }
 
@@ -85,7 +85,7 @@ final class DjangoSyncService {
         do {
             try await api.deleteWorkout(id: id)
         } catch {
-            print("Django workout delete failed:", error.localizedDescription)
+            print("Workout delete sync failed:", error.localizedDescription)
         }
     }
 
@@ -93,7 +93,7 @@ final class DjangoSyncService {
         do {
             try await api.deleteMeal(id: id)
         } catch {
-            print("Django meal delete failed:", error.localizedDescription)
+            print("Meal delete sync failed:", error.localizedDescription)
         }
     }
 
@@ -101,7 +101,7 @@ final class DjangoSyncService {
         do {
             try await api.deleteGoal(id: id)
         } catch {
-            print("Django goal delete failed:", error.localizedDescription)
+            print("Goal delete sync failed:", error.localizedDescription)
         }
     }
 
