@@ -64,7 +64,9 @@ struct CoachView: View {
                 Label("Real-time Coach Chat", systemImage: "message.fill")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(FitnessTheme.primary)
+
                 Spacer()
+
                 Text("LIVE")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
@@ -75,9 +77,23 @@ struct CoachView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                VStack(spacing: 10) {
-                    ForEach(viewModel.chatMessages.suffix(6)) { message in
-                        ChatBubble(message: message)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(viewModel.chatMessages) { message in
+                                ChatBubble(message: message)
+                                    .id(message.id)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 300)
+                    .onChange(of: viewModel.chatMessages.count) {
+                        if let last = viewModel.chatMessages.last {
+                            withAnimation {
+                                proxy.scrollTo(last.id, anchor: .bottom)
+                            }
+                        }
                     }
                 }
             }
@@ -88,7 +104,9 @@ struct CoachView: View {
                     .textFieldStyle(.roundedBorder)
 
                 Button {
-                    Task { await viewModel.sendChatMessage() }
+                    Task {
+                        await viewModel.sendChatMessage()
+                    }
                 } label: {
                     if viewModel.isSendingChat {
                         ProgressView()
@@ -98,7 +116,11 @@ struct CoachView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(FitnessTheme.primary)
-                .disabled(viewModel.chatDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSendingChat)
+                .disabled(
+                    viewModel.chatDraft
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .isEmpty || viewModel.isSendingChat
+                )
             }
         }
         .padding()
