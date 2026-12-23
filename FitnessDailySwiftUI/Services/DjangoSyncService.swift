@@ -1,32 +1,38 @@
 import Foundation
+import Combine
 import SwiftData
 
 @MainActor
-final class DjangoSyncService {
-    static let shared = DjangoSyncService()
-
+final class DjangoSyncService: ObservableObject {
     private let api: DjangoAPIClient
 
-    private init(api: DjangoAPIClient = .shared) {
-        self.api = api
+    let isPractice: Bool
+    init(token: String) {
+        isPractice = token.isEmpty
+        self.api = DjangoAPIClient(token: token)
     }
 
-    func refreshAll(in modelContext: ModelContext) async {
+    @discardableResult
+    func refreshAll(in modelContext: ModelContext) async -> Bool {
+        guard !isPractice else { return false }
         do {
             try await refreshWorkouts(in: modelContext)
             try await refreshMeals(in: modelContext)
             try await refreshGoals(in: modelContext)
             try await refreshDailyActivities(in: modelContext)
             try modelContext.save()
+            return true
         } catch {
-            print("Sync refresh failed:", error.localizedDescription)
+            return false
         }
     }
 
-    func uploadLocalSnapshot(from modelContext: ModelContext) async {
+    @discardableResult
+    func uploadLocalSnapshot(from modelContext: ModelContext) async -> Bool {
+        guard !isPractice else { return false }
         do {
             let workouts = try modelContext.fetch(FetchDescriptor<Workout>())
-            for workout in workouts {
+            for workout in workouts where workout.healthSource == nil {
                 try await api.upsertWorkout(WorkoutDTO(workout))
             }
 
@@ -40,16 +46,15 @@ final class DjangoSyncService {
                 try await api.upsertGoal(FitnessGoalDTO(goal))
             }
 
-            let dailyActivities = try modelContext.fetch(FetchDescriptor<DailyActivity>())
-            for activity in dailyActivities {
-                try await api.upsertDailyActivity(DailyActivityDTO(activity))
-            }
+            // Legacy Health summaries are not eligible for automatic upload.
+            return true
         } catch {
-            print("Sync upload failed:", error.localizedDescription)
+            return false
         }
     }
 
     func upsert(_ workout: Workout) async {
+        guard !isPractice, workout.healthSource == nil else { return }
         do {
             try await api.upsertWorkout(WorkoutDTO(workout))
         } catch {
@@ -58,6 +63,7 @@ final class DjangoSyncService {
     }
 
     func upsert(_ meal: Meal) async {
+        guard !isPractice else { return }
         do {
             try await api.upsertMeal(MealDTO(meal))
         } catch {
@@ -66,6 +72,7 @@ final class DjangoSyncService {
     }
 
     func upsert(_ goal: FitnessGoal) async {
+        guard !isPractice else { return }
         do {
             try await api.upsertGoal(FitnessGoalDTO(goal))
         } catch {
@@ -73,15 +80,9 @@ final class DjangoSyncService {
         }
     }
 
-    func upsert(_ dailyActivity: DailyActivity) async {
-        do {
-            try await api.upsertDailyActivity(DailyActivityDTO(dailyActivity))
-        } catch {
-            print("Activity sync failed:", error.localizedDescription)
-        }
-    }
 
     func deleteWorkout(id: UUID) async {
+        guard !isPractice else { return }
         do {
             try await api.deleteWorkout(id: id)
         } catch {
@@ -90,6 +91,7 @@ final class DjangoSyncService {
     }
 
     func deleteMeal(id: UUID) async {
+        guard !isPractice else { return }
         do {
             try await api.deleteMeal(id: id)
         } catch {
@@ -98,6 +100,7 @@ final class DjangoSyncService {
     }
 
     func deleteGoal(id: UUID) async {
+        guard !isPractice else { return }
         do {
             try await api.deleteGoal(id: id)
         } catch {
@@ -108,7 +111,7 @@ final class DjangoSyncService {
     private func refreshWorkouts(in modelContext: ModelContext) async throws {
         let remoteWorkouts = try await api.fetchWorkouts()
         let localWorkouts = try modelContext.fetch(FetchDescriptor<Workout>())
-        var localByID = Dictionary(uniqueKeysWithValues: localWorkouts.map { ($0.id, $0) })
+        let localByID = Dictionary(uniqueKeysWithValues: localWorkouts.map { ($0.id, $0) })
 
         for dto in remoteWorkouts {
             if let workout = localByID[dto.id] {
@@ -122,7 +125,7 @@ final class DjangoSyncService {
     private func refreshMeals(in modelContext: ModelContext) async throws {
         let remoteMeals = try await api.fetchMeals()
         let localMeals = try modelContext.fetch(FetchDescriptor<Meal>())
-        var localByID = Dictionary(uniqueKeysWithValues: localMeals.map { ($0.id, $0) })
+        let localByID = Dictionary(uniqueKeysWithValues: localMeals.map { ($0.id, $0) })
 
         for dto in remoteMeals {
             if let meal = localByID[dto.id] {
@@ -136,7 +139,7 @@ final class DjangoSyncService {
     private func refreshGoals(in modelContext: ModelContext) async throws {
         let remoteGoals = try await api.fetchGoals()
         let localGoals = try modelContext.fetch(FetchDescriptor<FitnessGoal>())
-        var localByID = Dictionary(uniqueKeysWithValues: localGoals.map { ($0.id, $0) })
+        let localByID = Dictionary(uniqueKeysWithValues: localGoals.map { ($0.id, $0) })
 
         for dto in remoteGoals {
             if let goal = localByID[dto.id] {
@@ -150,7 +153,7 @@ final class DjangoSyncService {
     private func refreshDailyActivities(in modelContext: ModelContext) async throws {
         let remoteActivities = try await api.fetchDailyActivities()
         let localActivities = try modelContext.fetch(FetchDescriptor<DailyActivity>())
-        var localByID = Dictionary(uniqueKeysWithValues: localActivities.map { ($0.id, $0) })
+        let localByID = Dictionary(uniqueKeysWithValues: localActivities.map { ($0.id, $0) })
 
         for dto in remoteActivities {
             if let activity = localByID[dto.id] {

@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FD000000000000000000FB01 = {isa = PBXBuildFile; fileRef = FD000000000000000000FB02; };
+		FD000000000000000000FB03 = {isa = PBXBuildFile; fileRef = FD000000000000000000FB04; };
+		FD000000000000000000FA01 /* TrainingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD000000000000000000FA02; };
+		FD000000000000000000FA03 /* ActiveTraining.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD000000000000000000FA04; };
 		FD0000000000000000000015 /* FitnessDailyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000014 /* FitnessDailyApp.swift */; };
 		FD0000000000000000000017 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000016 /* RootTabView.swift */; };
 		FD0000000000000000000019 /* DailyActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000018 /* DailyActivity.swift */; };
@@ -37,6 +41,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		FD000000000000000000FB02 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FD000000000000000000FB04 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FD000000000000000000FA02 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSession.swift; sourceTree = "<group>"; };
+		FD000000000000000000FA04 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveTraining.swift; sourceTree = "<group>"; };
 		FD0000000000000000000014 /* FitnessDailyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessDailyApp.swift; sourceTree = "<group>"; };
 		FD0000000000000000000016 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		FD0000000000000000000018 /* DailyActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyActivity.swift; sourceTree = "<group>"; };
@@ -89,6 +97,8 @@
 						FD000000000000000000006F /* Services */,
 						FD0000000000000000000006 /* Views */,
 						FD0000000000000000000072 /* FitnessDailySwiftUI.entitlements */,
+						FD000000000000000000FB02,
+						FD000000000000000000FB04,
 						FD0000000000000000000013 /* Products */,
 					);
 					path = FitnessDailySwiftUI;
@@ -112,6 +122,8 @@
 						FD0000000000000000000022 /* FitnessGoal.swift */,
 						FD0000000000000000000024 /* Meal.swift */,
 						FD0000000000000000000026 /* Workout.swift */,
+						FD000000000000000000FA02,
+						FD000000000000000000FA04,
 					);
 					path = Models;
 					sourceTree = "<group>";
@@ -297,6 +309,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FD000000000000000000FB01,
+				FD000000000000000000FB03,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -314,6 +328,8 @@
 				FD0000000000000000000023 /* FitnessGoal.swift in Sources */,
 				FD0000000000000000000025 /* Meal.swift in Sources */,
 				FD0000000000000000000027 /* Workout.swift in Sources */,
+				FD000000000000000000FA01,
+				FD000000000000000000FA03,
 				FD0000000000000000000031 /* SampleData.swift in Sources */,
 				FD0000000000000000000033 /* FitnessTheme.swift in Sources */,
 				FD0000000000000000000035 /* EmptyStateView.swift in Sources */,
@@ -464,9 +480,11 @@
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = FitnessDaily;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = FitnessDailySwiftUI/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RepSprout;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "FitnessDaily reads your Apple Health activity data to show steps, active calories, exercise minutes, and distance in your dashboard.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "RepSprout reads workouts, including Apple Watch sessions, steps, active energy, exercise minutes and walking or running distance to show your history and progress on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -493,9 +511,11 @@
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = FitnessDaily;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = FitnessDailySwiftUI/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RepSprout;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "FitnessDaily reads your Apple Health activity data to show steps, active calories, exercise minutes, and distance in your dashboard.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "RepSprout reads workouts, including Apple Watch sessions, steps, active energy, exercise minutes and walking or running distance to show your history and progress on this device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

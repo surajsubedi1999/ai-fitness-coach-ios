@@ -1,4 +1,41 @@
 import Foundation
+import Security
+
+enum FitnessEndpoint {
+    static var url: URL? {
+        if let raw = Bundle.main.object(forInfoDictionaryKey: "FitnessAPIBaseURL") as? String,
+           let url = URL(string: raw), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
+            return url
+        }
+        #if targetEnvironment(simulator)
+        return URL(string: "http://127.0.0.1:8000/api/")
+        #else
+        return nil
+        #endif
+    }
+}
+
+enum TokenVault {
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: Bundle.main.bundleIdentifier ?? "FitnessDaily",
+         kSecAttrAccount as String: FitnessEndpoint.url?.absoluteString ?? "not-configured"]
+    }
+    static func read() -> String? {
+        var q = query
+        q[kSecReturnData as String] = true
+        var output: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &output) == errSecSuccess, let data = output as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    static func store(_ value: String) -> Bool {
+        let fields: [String: Any] = [kSecValueData as String: Data(value.utf8), kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        let status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
+        if status == errSecItemNotFound { return SecItemAdd(query.merging(fields) { _, new in new } as CFDictionary, nil) == errSecSuccess }
+        return status == errSecSuccess
+    }
+    static func clear() { SecItemDelete(query as CFDictionary) }
+}
 
 struct AccountUserDTO: Codable, Identifiable, Equatable {
     let id: Int
@@ -97,7 +134,7 @@ final class AccountSession: ObservableObject {
     @Published private(set) var isLoading = false
     @Published var statusMessage: String?
 
-    private let baseURL = URL(string: "http://127.0.0.1:8000/api/")!
+    private var baseURL: URL? { FitnessEndpoint.url }
     private let session: URLSession
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
@@ -111,14 +148,20 @@ final class AccountSession: ObservableObject {
     }
 
     var hasStoredToken: Bool {
-        UserDefaults.standard.string(forKey: Self.tokenStorageKey)?.isEmpty == false
+        token?.isEmpty == false
     }
 
     init(session: URLSession = .shared) {
         self.session = session
         self.decoder = JSONDecoder.accountDecoder
         self.encoder = JSONEncoder.accountEncoder
-        self.token = UserDefaults.standard.string(forKey: Self.tokenStorageKey)
+        self.token = TokenVault.read()
+        #if targetEnvironment(simulator)
+        if FitnessEndpoint.url?.host == "127.0.0.1", let legacy = UserDefaults.standard.string(forKey: Self.tokenStorageKey) {
+            self.token = legacy
+        }
+        #endif
+        UserDefaults.standard.removeObject(forKey: Self.tokenStorageKey)
     }
 
     func bootstrap() async {
@@ -127,15 +170,20 @@ final class AccountSession: ObservableObject {
             let response: AuthResponseDTO = try await send(path: "auth/me/", method: "GET")
             apply(response)
             try? await fetchSyncStatus()
-        } catch {
+        } catch AccountSessionError.requestFailed(let code, _) where code == 401 || code == 403 {
             clearSession()
             statusMessage = "Session expired. Please sign in again."
+        } catch {
+            token = nil
+            user = nil
+            statusMessage = "Can’t connect. Reopen the app when you’re online to try again."
         }
     }
 
     func fetchSyncStatus() async throws {
-        guard isAuthenticated else { return }
+        guard let activeToken = token, !activeToken.isEmpty else { return }
         let status: SyncStatusDTO = try await send(path: "sync/status/", method: "GET")
+        guard token == activeToken, status.user.id == user?.id, !Task.isCancelled else { return }
         syncStatus = status
         lastSyncCheck = Date()
     }
@@ -172,6 +220,15 @@ final class AccountSession: ObservableObject {
         )
     }
 
+    func deleteAccount(password: String) async throws {
+        guard let id = user?.id, !password.isEmpty else { throw AccountSessionError.invalidResponse }
+        let _: EmptyResponse = try await send(path: "auth/me/", method: "DELETE", body: ["password": password])
+        UserDefaults.standard.removeObject(forKey: "today.preferences.\(id)")
+        UserDefaults.standard.removeObject(forKey: Self.usernameStorageKey)
+        clearSession()
+        statusMessage = "Account deleted."
+    }
+
     func logout() async {
         guard isAuthenticated else {
             clearSession()
@@ -205,11 +262,13 @@ final class AccountSession: ObservableObject {
         token = response.token
         user = response.user
         counts = response.counts
-        UserDefaults.standard.set(response.token, forKey: Self.tokenStorageKey)
+        if !TokenVault.store(response.token) { TokenVault.clear() }
         UserDefaults.standard.set(response.user.username, forKey: Self.usernameStorageKey)
     }
 
     private func clearSession() {
+        UserDefaults.standard.removeObject(forKey: HealthKitManager.ownerKey)
+        TokenVault.clear()
         token = nil
         user = nil
         counts = nil
@@ -219,6 +278,7 @@ final class AccountSession: ObservableObject {
     }
 
     private func send<ResponseValue: Decodable>(path: String, method: String, body: Encodable? = nil) async throws -> ResponseValue {
+        guard let baseURL else { throw AccountSessionError.requestFailed(0, "Account service is not configured for this build.") }
         let url = baseURL.appending(path: path)
         var request = URLRequest(url: url)
         request.httpMethod = method

@@ -24,19 +24,26 @@ class WorkoutPlanViewSet(viewsets.ModelViewSet):
     """
     queryset = WorkoutPlan.objects.all()
     serializer_class = WorkoutPlanSerializer
-    permission_classes = []
     filterset_fields = ['difficulty', 'equipment_required']
     ordering_fields = ['created_at', 'duration_minutes']
 
     def get_queryset(self):
         queryset = super().get_queryset()
         user = request_user_or_none(self.request)
-        return queryset.filter(user=user) if user else queryset
+        return queryset.filter(user=user) if user else queryset.none()
 
-    @action(detail=False, methods=['get', 'post'])
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=['post'])
     def generate(self, request):
         """Generate a personalized workout using Ollama, with deterministic fallback."""
-        params = request.data if request.method == 'POST' else request.query_params
+        from .serializers_workouts import WorkoutGenerateSerializer
+        payload = WorkoutGenerateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        params = payload.validated_data
+        if not 5 <= params.get('duration', 45) <= 120:
+            return Response({'detail': 'Choose 5–120 minutes.'}, status=400)
         user = request_user_or_none(request)
 
         goal = params.get('goal') or getattr(user, 'goal', 'strength')
@@ -85,11 +92,27 @@ Return JSON only:
             except (JSONDecodeError, TypeError):
                 workout = None
 
-        if workout is None:
-            workout = self._fallback_workout(goal, fitness_level, equipment, duration, energy)
-            fallback = True
-        else:
-            fallback = False
+        # Only let a model order reviewed movements, never prescribe arbitrary loads or instructions.
+        template = self._fallback_workout(goal, fitness_level, equipment, duration, energy)
+        excluded = {name.casefold().strip().rstrip('s') for name in avoid}
+        def allowed(name):
+            return not any(term and term in name.casefold() for term in excluded)
+        moves = {item['exercise']: item for item in template['exercises'] if allowed(item['exercise'])}
+        if not moves:
+            return Response({'detail': 'No compatible moves. Try Today instead.'}, status=400)
+        proposed = workout.get('exercises') if isinstance(workout, dict) else None
+        order = [row.get('exercise') for row in proposed if isinstance(row, dict)] if isinstance(proposed, list) else []
+        ranked = list(dict.fromkeys(name for name in order if isinstance(name, str) and name in moves))
+        fallback = not ranked
+        workout = template
+        workout['exercises'] = [moves[name] for name in (ranked or list(moves))]
+        for key in ('warmup', 'cooldown'):
+            workout[key] = [move for move in workout[key] if allowed(move)]
+        for move in workout['exercises']:
+            if duration <= 15 or energy.lower() == 'low' or fitness_level == 'beginner':
+                move['sets'] = 1
+        if fallback:
+            workout['name'] = 'Template · ' + workout['name']
 
         plan = WorkoutPlan.objects.create(
             user=user,
@@ -148,11 +171,10 @@ Return JSON only:
         }
 
 
-class ExerciseLibraryViewSet(viewsets.ModelViewSet):
+class ExerciseLibraryViewSet(viewsets.ReadOnlyModelViewSet):
     """Browse and search the exercise library."""
     queryset = ExerciseLibrary.objects.all()
     serializer_class = ExerciseLibrarySerializer
-    permission_classes = []
     filterset_fields = ['category', 'difficulty']
     search_fields = ['name', 'muscles_targeted']
 
@@ -171,14 +193,16 @@ class WorkoutSessionViewSet(viewsets.ModelViewSet):
     """Track completed workout sessions."""
     queryset = WorkoutSession.objects.all()
     serializer_class = WorkoutSessionSerializer
-    permission_classes = []
     filterset_fields = ['date_completed', 'workout_plan']
     ordering_fields = ['date_completed']
 
     def get_queryset(self):
         queryset = super().get_queryset()
         user = request_user_or_none(self.request)
-        return queryset.filter(user=user) if user else queryset
+        return queryset.filter(user=user) if user else queryset.none()
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
     @action(detail=False, methods=['get'])
     def history(self, request):

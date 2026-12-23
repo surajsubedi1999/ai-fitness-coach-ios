@@ -1,393 +1,295 @@
 import SwiftUI
 import SwiftData
 
+struct DailyChoices: Codable {
+    var goal = "Strength"
+    var level = "Starting out"
+    var place = "Home"
+    var gear = "None"
+    var minutes = 15
+    var energy = "Steady"
+    var checkedAt = Date.distantPast
+
+    // Optional so profiles saved before these controls still decode.
+    var weeklyDays: Int?
+    var excluded: Set<String>?
+    var preferred: String?
+    var recovery: Bool { energy == "Low" || goal == "Mobility" }
+    var movements: [String] {
+        let allowed = candidates.filter { !(excluded ?? []).contains($0) }
+        guard let preferred, allowed.contains(preferred) else { return allowed }
+        return allowed.filter { $0 == preferred } + allowed.filter { $0 != preferred }
+    }
+    var equipment: String {
+        if movements.contains("Light band pull-aparts") { return "Bands" }
+        if movements.contains("Light dumbbell curls") { return "Dumbbells" }
+        return "None"
+    }
+    var title: String {
+        if recovery { return "Gentle mobility" }
+        if goal == "Endurance" { return place == "Outdoors" ? "Walking intervals" : "Low-impact cardio" }
+        return equipment == "None" ? "Bodyweight strength" : "Strength with \(equipment.lowercased())"
+    }
+    var candidates: [String] {
+        if recovery { return ["Slow shoulder circles", "Gentle standing side bends", "Ankle circles with support"] }
+        if goal == "Endurance" {
+            return place == "Outdoors" ? ["Easy walk", "Brisk walk", "Easy walk"] : ["March in place", "Side steps", "Alternating heel taps"]
+        }
+        let pull = gear == "Bands" ? "Light band pull-aparts" : gear == "Dumbbells" ? "Light dumbbell curls" : "Standing shoulder blade squeezes"
+        let press = place == "Outdoors" ? "Standing arm reaches" : "Wall push-ups"
+        return ["Comfortable squats", pull, press, "Calf raises"]
+    }
+    var pace: String {
+        if recovery { return "Move slowly within a comfortable range. Rest whenever you need to." }
+        let seconds = level == "Starting out" ? 20 : energy == "High" ? 40 : 30
+        if goal == "Strength" { return "Start with a comfortable set. Log only the reps you finish, then rest for 30 seconds or longer." }
+        return "Try \(seconds) seconds of movement, then rest for 30 seconds or longer."
+    }
+}
+
 struct DashboardView: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @EnvironmentObject private var accountSession: AccountSession
-    @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
-    @Query(sort: \Meal.date, order: .reverse) private var meals: [Meal]
-    @Query(sort: \DailyActivity.date, order: .reverse) private var dailyActivities: [DailyActivity]
-    @State private var isShowingAddWorkout = false
-    @State private var isShowingAddMeal = false
+    @EnvironmentObject private var account: AccountSession
+    var body: some View {
+        if let id = account.user?.id { TodayView(userID: id).id(id) }
+    }
+}
+
+struct PracticeWorkout: View {
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var sync = DjangoSyncService(token: "")
+    @State private var leaving = false
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Practice · Cleared when you leave or quit").font(.footnote)
+                Spacer()
+                Button("Exit") { leaving = true }.frame(minWidth: 44, minHeight: 44)
+            }.padding(.horizontal)
+            TodayView(userID: nil)
+                .modelContainer(for: [Workout.self, Meal.self, DailyActivity.self, TrainingDraft.self], inMemory: true)
+                .environmentObject(sync)
+        }.interactiveDismissDisabled()
+            .confirmationDialog("Leave practice and clear this session?", isPresented: $leaving) {
+                Button("Leave practice", role: .destructive) { dismiss() }
+            }
+    }
+}
+
+private struct TodayView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var phase
+    @Query(sort: \Workout.date, order: .reverse) private var saved: [Workout]
+    @Environment(\.combinedHistory) private var combined
+    private var workouts: [Workout] { combined ?? saved }
+    @Query private var meals: [Meal]
+    @State private var choices: DailyChoices
+    @State private var editing: Bool
+    @State private var showMeal = false
+    @State private var showWorkout = false
+    @Environment(\.modelContext) private var context
+    @Query private var drafts: [TrainingDraft]
+    private struct Presentation: Identifiable {
+        let draft: TrainingDraft
+        let session: TrainingSession
+        var id: UUID { session.id }
+    }
+    @State private var active: Presentation?
+    @State private var draftError = false
+    private let key: String?
+
+    init(userID: Int?) {
+        key = userID.map { "today.preferences.\($0)" }
+        let saved = key.flatMap { UserDefaults.standard.data(forKey: $0) }.flatMap { try? JSONDecoder().decode(DailyChoices.self, from: $0) }
+        _choices = State(initialValue: saved ?? DailyChoices())
+        _editing = State(initialValue: saved == nil)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    heroHeader
-                    quickActions
-
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        MetricCard(title: "Steps", value: todayActivity.steps.formatted(), systemImage: "figure.walk")
-                        MetricCard(title: "Active Minutes", value: "\(todayActivity.activeMinutes)", systemImage: "clock.fill", tint: FitnessTheme.secondary)
-                        MetricCard(title: "Training Load", value: "\(weeklyTrainingMinutes)m", systemImage: "flame.fill", tint: FitnessTheme.accent)
-                        MetricCard(title: "Protein Today", value: "\(Int(todayProtein))g", systemImage: "takeoutbag.and.cup.and.straw.fill", tint: FitnessTheme.energy)
+                VStack(alignment: .leading, spacing: 20) {
+                    if let draft = drafts.first {
+                        Button("Resume workout", systemImage: "play.fill") { open(draft) }
+                            .workoutAction()
                     }
-
-                    readinessCard
-                    nutritionSnapshotCard
-                    latestWorkoutCard
-                    CloudSyncStatusCard()
-                    CoachPreviewCard(isSignedIn: accountSession.isAuthenticated)
-                }
-                .padding()
+                    if editing { setup } else {
+                        suggestion
+                        GrowthCard(growth: Growth(workouts: workouts), target: choices.weeklyDays ?? 3)
+                    }
+                    if key != nil {
+                        HealthConnection().padding().productCard()
+                        HStack {
+                            Button("Log workout", systemImage: "plus.circle") { showWorkout = true }
+                            Spacer()
+                            Button("Log meal", systemImage: "fork.knife") { showMeal = true }
+                        }.controlSize(.large).buttonStyle(.bordered)
+                        history
+                    }
+                }.padding()
             }
-            .background(FitnessTheme.appBackground(for: colorScheme).ignoresSafeArea())
-            .navigationTitle("Today")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $isShowingAddWorkout) {
-                AddWorkoutView()
-            }
-            .sheet(isPresented: $isShowingAddMeal) {
-                AddMealView()
-            }
+            .navigationTitle(editing ? "Your routine" : "Today")
+            .background(FitnessTheme.appBackground(for: scheme).ignoresSafeArea())
+            .sheet(isPresented: $showWorkout) { AddWorkoutView() }
+            .sheet(isPresented: $showMeal) { AddMealView() }
         }
-    }
-
-    private var heroHeader: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("FITNESS DAILY")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FitnessTheme.primary)
-                        .tracking(1.8)
-                    Text("Today's command center")
-                        .font(.largeTitle.weight(.black))
-                    Text(accountSession.isAuthenticated ? "Progress is saved for \(accountSession.user?.displayName ?? "your account")." : "Sign in to keep progress saved across installs.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                ScoreBadge(score: readinessScore, title: "Readiness")
-            }
-
-            HStack(spacing: 10) {
-                SummaryPill(title: "This week", value: "\(weeklyWorkouts.count) sessions", systemImage: "calendar")
-                SummaryPill(title: "Food logged", value: "\(todayMeals.count) meals", systemImage: "fork.knife")
-            }
+        .onAppear(perform: resetEnergyIfNeeded)
+        .onChange(of: phase) { _, new in if new == .active { resetEnergyIfNeeded() } }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in resetEnergyIfNeeded() }
+        .fullScreenCover(item: $active) { item in
+            ActiveTraining(draft: item.draft, session: item.session)
         }
-        .padding()
-        .productCard()
+        .alert("Couldn’t open the workout. Your saved data hasn’t been replaced.", isPresented: $draftError) { Button("OK") {} }
+        .tint(FitnessTheme.primary)
     }
 
-    private var quickActions: some View {
-        HStack(spacing: 12) {
-            Button {
-                isShowingAddWorkout = true
-            } label: {
-                ActionTile(title: "Log Workout", systemImage: "plus.circle.fill", tint: FitnessTheme.primary)
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                isShowingAddMeal = true
-            } label: {
-                ActionTile(title: "Log Meal", systemImage: "fork.knife.circle.fill", tint: FitnessTheme.energy)
-            }
-            .buttonStyle(.plain)
-        }
+    private func resetEnergyIfNeeded() {
+        if !Calendar.current.isDateInToday(choices.checkedAt) { choices.energy = "Steady" }
     }
 
-    private var readinessCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Daily Focus")
-
-            VStack(spacing: 12) {
-                ProgressRow(title: "Movement", value: min(Double(todayActivity.steps) / 10_000, 1), detail: "\(todayActivity.steps.formatted()) / 10,000 steps", tint: FitnessTheme.primary)
-                ProgressRow(title: "Training", value: min(Double(todayActivity.activeMinutes) / 45, 1), detail: "\(todayActivity.activeMinutes) / 45 active minutes", tint: FitnessTheme.secondary)
-                ProgressRow(title: "Fuel", value: min(todayProtein / 130, 1), detail: "\(Int(todayProtein)) / 130g protein", tint: FitnessTheme.energy)
-            }
-
-            Text(focusMessage)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 2)
-        }
-        .padding()
-        .productCard()
+    private func save() {
+        choices.checkedAt = .now
+        if let key, let data = try? JSONEncoder().encode(choices) { UserDefaults.standard.set(data, forKey: key) }
+        editing = false
     }
 
-    private var nutritionSnapshotCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                SectionHeader(title: "Fuel Snapshot")
-                Spacer()
-                Text("\(todayCalories) cal")
-                    .font(.headline)
-            }
-
-            HStack(spacing: 12) {
-                MacroTile(title: "Protein", value: "\(Int(todayProtein))g", color: FitnessTheme.energy)
-                MacroTile(title: "Carbs", value: "\(Int(todayCarbs))g", color: FitnessTheme.secondary)
-                MacroTile(title: "Fat", value: "\(Int(todayFat))g", color: FitnessTheme.accent)
-            }
-        }
-        .padding()
-        .productCard()
-    }
-
-    private var latestWorkoutCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Latest Workout")
-
-            if let workout = workouts.first {
-                WorkoutRow(workout: workout)
-            } else {
-                EmptyStateView(title: "No workouts yet", message: "Add your first workout to start tracking progress.", systemImage: "figure.run")
-            }
-        }
-        .padding()
-        .productCard()
-    }
-
-    private var todayActivity: DailyActivity {
-        dailyActivities.first { Calendar.current.isDateInToday($0.date) } ?? DailyActivity(
-            date: .now,
-            steps: 0,
-            activeMinutes: 0,
-            caloriesBurned: 0,
-            distanceKilometers: 0
-        )
-    }
-
-    private var todayMeals: [Meal] {
-        meals.filter { Calendar.current.isDateInToday($0.date) }
-    }
-
-    private var weeklyWorkouts: [Workout] {
-        workouts.filter { $0.date >= weekStart }
-    }
-
-    private var weekStart: Date {
-        Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: .now)) ?? .now
-    }
-
-    private var weeklyTrainingMinutes: Int {
-        weeklyWorkouts.reduce(0) { $0 + $1.durationMinutes }
-    }
-
-    private var todayCalories: Int {
-        todayMeals.reduce(0) { $0 + $1.calories }
-    }
-
-    private var todayProtein: Double {
-        todayMeals.reduce(0) { $0 + $1.protein }
-    }
-
-    private var todayCarbs: Double {
-        todayMeals.reduce(0) { $0 + $1.carbs }
-    }
-
-    private var todayFat: Double {
-        todayMeals.reduce(0) { $0 + $1.fat }
-    }
-
-    private var readinessScore: Int {
-        let movement = min(Double(todayActivity.steps) / 10_000, 1) * 35
-        let training = min(Double(todayActivity.activeMinutes) / 45, 1) * 30
-        let fuel = min(todayProtein / 130, 1) * 25
-        let consistency = min(Double(weeklyWorkouts.count) / 4, 1) * 10
-        return Int((movement + training + fuel + consistency).rounded())
-    }
-
-    private var focusMessage: String {
-        if todayActivity.steps < 5_000 {
-            return "Build the day around movement first: a walk, a short lift, or a mobility block."
-        }
-
-        if todayProtein < 80 {
-            return "Protein is the easiest upgrade right now. Add one high-protein meal before the day ends."
-        }
-
-        if weeklyWorkouts.count < 3 {
-            return "You have room for another session this week. Keep it simple and logged."
-        }
-
-        return "Strong day. Keep recovery steady and protect tomorrow's session."
-    }
-}
-
-private struct CloudSyncStatusCard: View {
-    @EnvironmentObject private var accountSession: AccountSession
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("Account Sync", systemImage: "checkmark.icloud.fill")
-                    .font(.headline)
-                    .foregroundStyle(FitnessTheme.primary)
-                Spacer()
-                if accountSession.isAuthenticated {
-                    Text("CONNECTED")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FitnessTheme.energy)
-                }
-            }
-
-            if let status = accountSession.syncStatus {
-                let counts = status.counts
-                Text("Saved: \(counts.workouts ?? 0) workouts, \(counts.meals ?? 0) meals, \(counts.goals ?? 0) goals, \(counts.workoutPlans ?? 0) plans, \(counts.chatMessages ?? 0) coach messages")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                if let latest = status.latestServerUpdate {
-                    Text("Last saved: \(latest)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text(accountSession.isAuthenticated ? "Checking saved progress..." : "Login required before sync starts.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding()
-        .productCard()
-    }
-}
-
-private struct SectionHeader: View {
-    let title: String
-
-    var body: some View {
-        Text(title.uppercased())
-            .font(.caption.weight(.bold))
-            .foregroundStyle(.secondary)
-            .tracking(1.2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct CoachPreviewCard: View {
-    let isSignedIn: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Coach Status", systemImage: "sparkles")
-                .font(.headline)
-                .foregroundStyle(FitnessTheme.primary)
-
-            Text(isSignedIn ? "Workout plans, challenges, badges, and coach chat are connected to your account." : "Sign in to connect your coach to your saved fitness history.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .productCard()
-    }
-}
-
-private struct ScoreBadge: View {
-    let score: Int
-    let title: String
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text("\(score)")
-                .font(.title.weight(.black))
-            Text(title)
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(.secondary)
-        }
-        .frame(width: 84, height: 84)
-        .background(FitnessTheme.primary.opacity(0.13), in: Circle())
-        .overlay {
-            Circle()
-                .stroke(FitnessTheme.primary.opacity(0.55), lineWidth: 2)
-        }
-    }
-}
-
-private struct SummaryPill: View {
-    let title: String
-    let value: String
-    let systemImage: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .foregroundStyle(FitnessTheme.primary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.caption.weight(.bold))
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .background(FitnessTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
-private struct ActionTile: View {
-    let title: String
-    let systemImage: String
-    let tint: Color
-
-    var body: some View {
+    private func choice(_ title: String, _ selection: Binding<String>, _ options: [String]) -> some View {
         HStack {
-            Image(systemName: systemImage)
-                .font(.title3)
-                .foregroundStyle(tint)
             Text(title)
-                .font(.headline)
             Spacer()
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity)
-        .productCard()
+            Picker(title, selection: selection) {
+                ForEach(options, id: \.self) { Text($0).tag($0) }
+            }.labelsHidden().accessibilityLabel(title)
+        }.frame(minHeight: 44)
     }
-}
 
-private struct ProgressRow: View {
-    let title: String
-    let value: Double
-    let detail: String
-    let tint: Color
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("What fits your day?").font(.title2.bold())
+            Text("Start with these choices or change them anytime. Your preferences stay on this device.").foregroundStyle(.secondary)
+            choice("Goal", $choices.goal, ["Strength", "Endurance", "Mobility"])
+            choice("Experience", $choices.level, ["Starting out", "Regular", "Experienced"])
+            choice("Location", $choices.place, ["Home", "Gym", "Outdoors"])
+            choice("Equipment", $choices.gear, ["None", "Bands", "Dumbbells"])
+            Stepper("\(choices.minutes) minutes", value: $choices.minutes, in: 5...60, step: 5)
+            Divider()
+            energy
+            DisclosureGroup("Schedule and exercises") {
+                Stepper("\(choices.weeklyDays ?? 3) days a week", value: Binding(get: { choices.weeklyDays ?? 3 }, set: { choices.weeklyDays = $0 }), in: 1...7)
+                Text("Select moves to include. Tap the star to put one first.").font(.footnote).foregroundStyle(.secondary)
+                ForEach(Set(choices.candidates).sorted(), id: \.self) { move in
+                    let included = !(choices.excluded ?? []).contains(move)
+                    HStack {
+                        Toggle(move, isOn: Binding(get: { included }, set: { enabled in
+                            var excluded = choices.excluded ?? []
+                            if enabled { excluded.remove(move) } else {
+                                excluded.insert(move)
+                                if choices.preferred == move { choices.preferred = nil }
+                            }
+                            choices.excluded = excluded
+                        }))
+                        Button { choices.preferred = choices.preferred == move ? nil : move } label: {
+                            Image(systemName: choices.preferred == move ? "star.fill" : "star").frame(width: 44, height: 44)
+                        }.disabled(!included).accessibilityLabel(choices.preferred == move ? "Remove preference for \(move)" : "Prefer \(move)")
+                    }
+                }
+            }.padding(.vertical, 6)
+            if choices.movements.isEmpty { Text("Include a move or change your goal to see a workout.") }
+            Button(action: save) { Text("Show my workout").frame(maxWidth: .infinity) }
+                .disabled(choices.movements.isEmpty)
+                .workoutAction()
+        }.padding().productCard()
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    private var energy: some View {
+        VStack(alignment: .leading) {
+            Text("How’s your energy today?").font(.headline)
+            Picker("Energy today", selection: $choices.energy) {
+                ForEach(["Low", "Steady", "High"], id: \.self) { Text($0).tag($0) }
+            }.pickerStyle(.segmented).onChange(of: choices.energy) { _, _ in if !editing { save() } }
+        }
+    }
+
+    private var suggestion: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(key == nil ? "Let’s try a set" : "Hi, \(AccountSession.shared.user?.displayName ?? "there")")
+                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            energy
+            Divider()
+            Label("\(choices.minutes) min · \(choices.place)", systemImage: "clock").font(.headline).foregroundStyle(.tint)
+            if choices.movements.isEmpty {
+                Text("No moves match your preferences. Change an exercise or take a rest day.")
+            } else {
+                if let completed = workouts.first(where: { Calendar.current.isDateInToday($0.date) && $0.healthSource != nil }) {
+                    Label("\(completed.name) already recorded today. No need to log it again.", systemImage: "checkmark.circle.fill").font(.callout)
+                }
+                Text(choices.title).font(.largeTitle.bold())
+                Text(choices.energy == "Low" ? "A lighter option for a low-energy day. Resting is fine, too." : choices.pace).foregroundStyle(.secondary)
+                NavigationLink { planDetails } label: {
+                    Label("View workout", systemImage: "list.bullet").frame(maxWidth: .infinity)
+                }.buttonStyle(.borderedProminent).controlSize(.large)
+                    .tint(drafts.isEmpty ? FitnessTheme.action : FitnessTheme.primary)
+                    .foregroundStyle(drafts.isEmpty || scheme == .dark ? FitnessTheme.ink : Color.white)
+            }
+            Button("Adjust time or preferences") { editing = true }.frame(minHeight: 44)
+        }.padding().productCard()
+    }
+
+    private var planDetails: some View {
+        List {
+            Section("\(choices.minutes) minutes · \(choices.place)") {
+                Text("Start with 1 minute of easy walking or marching.")
+                Text(choices.pace)
+            }
+            Section("Repeat in order for up to \(choices.minutes - 2) minutes") {
+                ForEach(Array(choices.movements.enumerated()), id: \.offset) { i, move in
+                    Text("\(i + 1).  \(move)")
+                }
+            }
+            Section {
+                Text("Finish with 1 minute at an easy pace. Stop if anything hurts.")
+                Button(drafts.isEmpty ? "Start workout" : "Resume workout") { start() }
+                    .workoutAction()
+                    .disabled(choices.movements.isEmpty)
+            } footer: { Text("Log each completed set. You can adjust the remaining workout anytime.") }
+        }.navigationTitle(choices.title).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func open(_ draft: TrainingDraft) {
+        guard let session = draft.session else { draftError = true; return }
+        active = Presentation(draft: draft, session: session)
+    }
+
+    private func start() {
+        guard active == nil else { return }
+        if let draft = drafts.first { open(draft); return }
+        let category: WorkoutType = choices.recovery ? .mobility : choices.goal == "Endurance" ? .cardio : .strength
+        var session = TrainingSession(title: choices.title, category: category.rawValue, moves: choices.movements, excluded: choices.excluded ?? [], minutes: choices.minutes)
+        session.interval = choices.level == "Starting out" ? 20 : choices.energy == "High" ? 40 : 30
+        if saved.first?.training?.effort == "Too hard" { session.reps = 5; session.interval = 20; session.change = "Starting lighter after your last session. Adjust as needed." }
+        do {
+            let draft = try TrainingDraft(session)
+            context.insert(draft)
+            try context.save()
+            open(draft)
+        } catch { context.rollback(); draftError = true }
+    }
+
+    private var history: some View {
+        let today = meals.filter { Calendar.current.isDateInToday($0.date) }
+        let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: .now)) ?? .now
+        let recent = workouts.filter { $0.date >= start && $0.date <= .now }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Last 7 days").font(.headline)
+            if let last = recent.first {
+                Text("\(recent.count) \(recent.count == 1 ? "workout" : "workouts") · \(recent.reduce(0) { $0 + $1.durationMinutes }) min")
+                WorkoutRow(workout: last)
+            } else {
+                Text("No workouts in the last seven days. Already trained? Tap Log workout.").foregroundStyle(.secondary)
             }
 
-            ProgressView(value: value, total: 1)
-                .tint(tint)
-        }
-    }
-}
-
-private struct MacroTile: View {
-    let title: String
-    let value: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(color)
-                .frame(width: 28, height: 4)
-            Text(value)
-                .font(.title3.weight(.bold))
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FitnessTheme.surface.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if !today.isEmpty {
+                Label("Today: \(today.reduce(0) { $0 + $1.calories }) cal · \(Int(today.reduce(0) { $0 + $1.protein })) g protein", systemImage: "fork.knife")
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding().productCard()
     }
 }

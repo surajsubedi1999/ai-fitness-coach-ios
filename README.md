@@ -1,129 +1,75 @@
-# Fitness Daily / AI Fitness Coach
+# RepSprout
 
-Canonical merged iOS + Django project for Suraj's fitness app.
+I built RepSprout for the days when the workout I planned isn't the one I can actually do. If I have ten minutes left or the equipment I wanted is taken, I want to change the rest of the session without losing the sets I've already finished.
 
-## Active Project
+RepSprout is a native iPhone app built with SwiftUI and SwiftData, with a Django REST API for account sync and optional coaching. **This is a development preview**, not an App Store release.
 
-Open this project in Xcode:
+![RepSprout in practice mode: choosing a workout, logging a set, and resting between exercises](media/repsprout.png)
 
-```text
-FitnessDailySwiftUI.xcodeproj
-```
+*Simulator captures from a scripted practice session. No personal workout data is shown.*
 
-Active source folders:
+## Try a workout first
 
-- `FitnessDailySwiftUI/` — SwiftUI app with SwiftData, HealthKit, account-gated sync, Coach tab, and light/dark theme support
-- `backend/` — Django REST API for auth, user-wise fitness sync, exercise library, workout generation, social/gamification scaffolding, and persisted coach chat
+Open `FitnessDailySwiftUI.xcodeproj` in Xcode, choose the **FitnessDailySwiftUI** scheme and an iPhone simulator running iOS 17 or later, then press **⌘R**. The project still uses its original name; the app appears as **RepSprout**.
 
-Reference-only legacy files live under:
+1. Tap **Try a workout without signing in**. Choose Strength, Home and no equipment.
+2. Choose **Show my workout → View workout → Start workout**.
+3. Log a set. During the break, try **Workout Rescue → Adjust remaining workout** and choose a shorter session or a quieter one.
+4. Finish the workout. The summary keeps the sets from before the change.
 
-```text
-legacy/phase3-duplicate/
-```
+Practice runs in memory without a server, Apple Health or an AI model. Leaving practice or quitting the app clears that session. Sign in to keep a workout history.
 
-Do **not** use `legacy/phase3-duplicate/ai-fitness.xcodeproj` or legacy backend scaffold files as the active app/backend.
+## What's in this version
 
-## Current Product State
+- **Today** uses time, equipment, energy and exercise preferences to suggest a routine. The workout itself doesn't depend on a model response.
+- **Workout Rescue** changes the remaining plan. You can swap a movement, extend a rest, or save a session to resume later. Log reps, weight in kg or lb, or time, depending on the movement.
+- **Progress** counts distinct training days. Three sessions on one day count as one day, and taking a day off doesn't erase a milestone.
+- **Apple Health** can show completed workouts, including sessions recorded by Apple Watch, alongside the ones you log here. The app also reads shared steps, exercise minutes, active energy and walking/running distance. Manual entries are still useful for missing sessions and details like reps or weight.
+- **Coach** is optional. The backend can use local Ollama for chat. When the model is unavailable, you can still plan and track a workout from Today.
 
-- App launches to Login/Register first.
-- Home tabs appear only after authenticated token restore/login/register.
-- Django token auth stores workouts, meals, goals, health activity, generated plans, and chat per user.
-- Dashboard shows Account Sync counts from Django.
-- Coach chat persists in Django and uses local Ollama `qwen3.5:latest` through the backend.
-- No paid OpenAI call path was added.
+## How the data fits together
 
-## Backend
+I kept two kinds of history separate. Signed-in workouts live in an account-specific SwiftData store. Django syncs workout summaries, meals and goals; set-by-set notes and unfinished workouts stay on the device. The app stores session credentials in Keychain.
 
-```bash
+HealthKit is a **read-only view**, not another upload queue. Connect it in **Profile → Apple Health** while signed in. New Health reads stay in memory and aren't uploaded to Django or sent to Coach. Disconnecting removes them from the view without deleting anything in Apple Health. It doesn't erase records previously synced by older versions.
+
+The app looks for Health changes while open and reloads when it returns to the foreground. It uses sample IDs and compares activity category, finish time and duration to reduce duplicates across sources. This is a heuristic: two recordings may still disagree. There is no separate watchOS app or live wrist tracking. A paired Watch and iPhone are still needed to verify the complete sync path.
+
+## Run the API locally
+
+Use Python 3.11. From the repository root:
+
+```sh
 cd backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_market_data
-python manage.py runserver
+python manage.py runserver 127.0.0.1:8000
 ```
 
-API base:
+The seed command loads the exercise and badge catalog. Register a test account in the simulator. Its default API address is `http://127.0.0.1:8000/api/`. Use synthetic data for development.
 
-```text
-http://127.0.0.1:8000/api/
+For optional chat, run Ollama on the backend machine. The defaults are `OLLAMA_HOST=http://localhost:11434` and `OLLAMA_MODEL=qwen3.5:latest`. The integration accepts loopback hosts only. Local inference means local to the **server**, not the iPhone. Chat uses account history and messages when enabled.
+
+## Checks
+
+Run these from the repository root with Xcode selected and the backend environment created above:
+
+```sh
+swiftc FitnessDailySwiftUI/Models/TrainingSession.swift Tests/SessionChecks.swift -o "$TMPDIR/session-checks"
+"$TMPDIR/session-checks"
+swiftc FitnessDailySwiftUI/Services/HealthKitManager.swift Tests/HealthChecks.swift -o "$TMPDIR/health-checks"
+"$TMPDIR/health-checks"
+backend/.venv/bin/python backend/manage.py check
+backend/.venv/bin/python backend/manage.py test fitness --noinput
 ```
 
-Health check:
+The Swift checks exercise workout state, milestones and duplicate matching. The Django tests cover authentication, account boundaries, sync identity, account deletion and coaching failure paths. These checks do not replace testing Health permissions or Watch sync on real hardware.
 
-```text
-GET /api/health/
-```
+## Before distribution
 
-## Auth + Sync Endpoints
+A physical iPhone needs a signed build and a reachable HTTPS API for account features. Set `FITNESS_API_BASE_URL` to the API root ending in `/api/`. Configure `FITNESS_PRIVACY_URL` and `FITNESS_SUPPORT_URL` before distribution. `Tests/ReviewConfig.py` checks the built app's Info.plist for these URLs; it does not verify the services themselves.
 
-```text
-POST /api/auth/register/
-POST /api/auth/login/
-GET  /api/auth/me/
-POST /api/auth/logout/
-GET  /api/sync/status/
-GET  /api/coach/chat/
-POST /api/coach/chat/
-```
-
-Authenticated requests use:
-
-```text
-Authorization: Token <token>
-```
-
-## Local Coach Model
-
-The backend calls local Ollama:
-
-```text
-qwen3.5:latest
-```
-
-Check Ollama:
-
-```bash
-ollama ps
-curl -s http://127.0.0.1:11434/api/tags | head
-```
-
-Important: keep `think: false` in `backend/fitness/services/ollama.py`; it prevents empty/slow responses from local Qwen.
-
-## Verification
-
-From repo root:
-
-```bash
-plutil -lint FitnessDailySwiftUI.xcodeproj/project.pbxproj
-swiftc -parse $(find FitnessDailySwiftUI -name '*.swift' ! -name 'DjangoAPIClient-Fixed.swift' | sort)
-swiftc -typecheck FitnessDailySwiftUI/Services/AccountSession.swift
-swiftc -typecheck FitnessDailySwiftUI/Theme/FitnessTheme.swift FitnessDailySwiftUI/Services/AccountSession.swift FitnessDailySwiftUI/Views/Auth/AuthView.swift
-swiftc -typecheck FitnessDailySwiftUI/Theme/FitnessTheme.swift FitnessDailySwiftUI/Services/AccountSession.swift FitnessDailySwiftUI/Services/AICoachService.swift FitnessDailySwiftUI/Views/Coach/CoachView.swift
-cd backend && source venv/bin/activate && python manage.py check && python -m compileall -q manage.py config fitness && pip check
-```
-
-Full simulator build requires full Xcode selected with `xcode-select`, not only Command Line Tools.
-
-## Manual App Test
-
-1. Start backend and Ollama.
-2. Open `FitnessDailySwiftUI.xcodeproj`.
-3. Register with a password of at least 8 characters.
-4. Confirm Home appears only after auth.
-5. Add a workout/meal/goal.
-6. Tap Settings → Sync Progress Now, or wait for the sync loop.
-7. Confirm Dashboard Account Sync counts update.
-8. Ask Coach a question.
-9. Reset/reinstall app, log in again, and confirm server data/chat returns.
-
-## Known Local Blocker
-
-Full `xcodebuild` simulator validation is blocked on this Mac until full Xcode is selected:
-
-```text
-xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance
-```
-
-See `DEPLOYMENT_READY_SUMMARY.md` for the detailed handoff.
+The local Django defaults are for development only. Before shipping, verify production configuration, account recovery, privacy disclosures, device behavior and signing. No production service or App Store download is implied by this repository.

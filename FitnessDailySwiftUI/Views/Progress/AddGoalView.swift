@@ -4,6 +4,7 @@ import SwiftData
 struct AddGoalView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var sync: DjangoSyncService
 
     @State private var title = ""
     @State private var description = ""
@@ -54,7 +55,7 @@ struct AddGoalView: View {
                         try? modelContext.save()
 
                         Task {
-                            await DjangoSyncService.shared.upsert(goal)
+                            await sync.upsert(goal)
                         }
 
                         dismiss()

@@ -119,15 +119,16 @@ enum DjangoAPIError: LocalizedError {
 }
 
 final class DjangoAPIClient {
-    static let shared = DjangoAPIClient()
+    private let token: String
 
-    var baseURL = URL(string: "http://127.0.0.1:8000/api/")!
+    private var baseURL: URL? { FitnessEndpoint.url }
 
     private let session: URLSession
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
 
-    init(session: URLSession = .shared) {
+    init(token: String, session: URLSession = .shared) {
+        self.token = token
         self.session = session
         self.decoder = JSONDecoder.fitnessDailyDecoder
         self.encoder = JSONEncoder.fitnessDailyEncoder
@@ -196,16 +197,14 @@ final class DjangoAPIClient {
 
     @discardableResult
     private func send(path: String, method: String, body: Encodable? = nil) async throws -> (Data, HTTPURLResponse) {
+        guard let baseURL else { throw URLError(.badURL) }
         let url = baseURL.appending(path: path)
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept-Encoding")
-
-        if let token = UserDefaults.standard.string(forKey: "djangoAuthToken"), !token.isEmpty {
-            request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
-        }
+        try Task.checkCancellation()
+        request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
 
         if let body {
             request.httpBody = try encoder.encode(body)

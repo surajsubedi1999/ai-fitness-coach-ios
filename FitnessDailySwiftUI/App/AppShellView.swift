@@ -6,9 +6,9 @@ struct AppShellView: View {
 
     var body: some View {
         Group {
-            if accountSession.isAuthenticated && didBootstrap {
-                RootTabView()
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            if didBootstrap, let user = accountSession.user, let token = accountSession.token, !token.isEmpty {
+                AccountWorkspace(userID: user.id, token: token)
+                    .id(user.id)
             } else if accountSession.hasStoredToken && !didBootstrap {
                 SplashAuthView()
             } else {
@@ -36,13 +36,13 @@ private struct SplashAuthView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 18) {
-                Image(systemName: "bolt.heart.fill")
-                    .font(.system(size: 54, weight: .bold))
-                    .foregroundStyle(FitnessTheme.energy)
+                Image(systemName: "leaf.fill")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(colorScheme == .dark ? FitnessTheme.energy : FitnessTheme.ink)
                     .padding(22)
                     .background(FitnessTheme.primary.opacity(0.14), in: Circle())
 
-                Text("Fitness Daily")
+                Text(FitnessTheme.name)
                     .font(.title.bold())
 
                 ProgressView("Restoring your session…")

@@ -146,7 +146,7 @@ enum AICoachAPIError: LocalizedError {
 final class AICoachService {
     static let shared = AICoachService()
 
-    var baseURL = URL(string: "http://127.0.0.1:8000/api/")!
+    private var baseURL: URL? { FitnessEndpoint.url }
 
     private let session: URLSession
     private let decoder: JSONDecoder
@@ -198,15 +198,15 @@ final class AICoachService {
     }
 
     private func send<ResponseValue: Decodable>(path: String, method: String, body: Encodable? = nil) async throws -> ResponseValue {
+        guard let baseURL else { throw URLError(.badURL) }
         let url = baseURL.appending(path: path)
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        if let token = UserDefaults.standard.string(forKey: "djangoAuthToken"), !token.isEmpty {
-            request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
-        }
+        guard let token = await AccountSession.shared.token, !token.isEmpty else { throw URLError(.userAuthenticationRequired) }
+        request.setValue("Token \(token)", forHTTPHeaderField: "Authorization")
 
         if let body {
             request.httpBody = try encoder.encode(body)

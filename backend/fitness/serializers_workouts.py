@@ -3,7 +3,12 @@ from .models import WorkoutPlan, ExerciseLibrary, WorkoutSession
 
 
 class ClientOwnedUUIDModelSerializer(serializers.ModelSerializer):
-    id = serializers.UUIDField(required=False)
+    id = serializers.UUIDField(read_only=True)
+
+    def validate_workout_plan(self, plan):
+        if plan and plan.user_id != self.context['request'].user.pk:
+            raise serializers.ValidationError('Plan unavailable.')
+        return plan
 
     def create(self, validated_data):
         return self.Meta.model.objects.create(**validated_data)

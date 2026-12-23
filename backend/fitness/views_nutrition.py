@@ -32,7 +32,6 @@ class MealPlanViewSet(viewsets.ModelViewSet):
     """Generate and manage weekly meal plans."""
     queryset = MealPlan.objects.all()
     serializer_class = MealPlanSerializer
-    permission_classes = []
     filterset_fields = ['day_of_week']
     ordering_fields = ['created_at']
 
@@ -107,7 +106,6 @@ class DailyLogViewSet(viewsets.ModelViewSet):
     """Log meals and track daily nutrition intake."""
     queryset = DailyLog.objects.all()
     serializer_class = DailyLogSerializer
-    permission_classes = []
     filterset_fields = ['date']
     ordering_fields = ['date']
 
@@ -151,7 +149,6 @@ class MacroBurnViewSet(viewsets.ModelViewSet):
     """Track macros burned from workouts."""
     queryset = MacroBurn.objects.all()
     serializer_class = MacroBurnSerializer
-    permission_classes = []
     filterset_fields = ['date']
     ordering_fields = ['date']
 

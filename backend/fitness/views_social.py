@@ -17,7 +17,6 @@ class FriendViewSet(viewsets.ModelViewSet):
     """
     queryset = Friend.objects.all()
     serializer_class = FriendSerializer
-    permission_classes = []
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -64,7 +63,6 @@ class ChallengeViewSet(viewsets.ModelViewSet):
     """
     queryset = Challenge.objects.all()
     serializer_class = ChallengeSerializer
-    permission_classes = []
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -115,7 +113,6 @@ class ChallengeProgressViewSet(viewsets.ModelViewSet):
     """
     queryset = ChallengeProgress.objects.all()
     serializer_class = ChallengeProgressSerializer
-    permission_classes = []
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -183,7 +180,6 @@ class LeaderboardViewSet(viewsets.ModelViewSet):
     """
     queryset = LeaderboardEntry.objects.all()
     serializer_class = LeaderboardEntrySerializer
-    permission_classes = []
 
     @action(detail=False, methods=['get'])
     def challenge(self, request):
@@ -217,7 +213,6 @@ class AchievementViewSet(viewsets.ModelViewSet):
     """
     queryset = Achievement.objects.all()
     serializer_class = AchievementSerializer
-    permission_classes = []
 
     @action(detail=False, methods=['get'])
     def owned(self, request):
@@ -292,7 +287,6 @@ class AchievementRecordViewSet(viewsets.ModelViewSet):
     """
     queryset = AchievementRecord.objects.all()
     serializer_class = AchievementRecordSerializer
-    permission_classes = []
 
     @action(detail=False, methods=['get'])
     def user(self, request):

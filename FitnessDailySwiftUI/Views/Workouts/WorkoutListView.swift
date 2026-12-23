@@ -4,7 +4,10 @@ import SwiftData
 struct WorkoutListView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
+    @EnvironmentObject private var sync: DjangoSyncService
+    @Environment(\.combinedHistory) private var combined
+    private var workouts: [Workout] { combined ?? [] }
+    @State private var shown = 20
     @State private var isShowingAddWorkout = false
 
     var body: some View {
@@ -56,7 +59,7 @@ struct WorkoutListView: View {
                 VStack(spacing: 2) {
                     Text("\(weeklyWorkouts.count)")
                         .font(.title.weight(.black))
-                    Text("this week")
+                    Text("last 7 days")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
                 }
@@ -64,21 +67,8 @@ struct WorkoutListView: View {
                 .background(FitnessTheme.primary.opacity(0.15), in: Circle())
             }
 
-            Button {
-                isShowingAddWorkout = true
-            } label: {
-                HStack {
-                    Label("Log Workout", systemImage: "plus.circle.fill")
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                }
-                .font(.headline)
-                .padding()
-                .background(FitnessTheme.surface.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            .buttonStyle(.plain)
+            HealthConnection()
+            Text("Already recorded a session on your Watch? Wait for it to appear here. Use + only for missing workouts.").font(.footnote).foregroundStyle(.secondary)
         }
         .padding()
         .productCard()
@@ -90,14 +80,12 @@ struct WorkoutListView: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 WorkoutStatTile(title: "Minutes", value: "\(weeklyMinutes)", systemImage: "clock.fill", tint: FitnessTheme.primary)
-                WorkoutStatTile(title: "Calories", value: "\(weeklyCalories)", systemImage: "flame.fill", tint: FitnessTheme.accent)
+                WorkoutStatTile(title: "Recorded kcal", value: weeklyCalories > 0 ? "\(weeklyCalories)" : "—", systemImage: "flame.fill", tint: FitnessTheme.accent)
                 WorkoutStatTile(title: "Average", value: "\(averageDuration)m", systemImage: "chart.bar.fill", tint: FitnessTheme.secondary)
                 WorkoutStatTile(title: "Favorites", value: "\(favoriteWorkouts.count)", systemImage: "star.fill", tint: FitnessTheme.warning)
             }
 
-            ProgressView(value: min(Double(weeklyMinutes) / 180, 1), total: 1)
-                .tint(FitnessTheme.primary)
-            Text("\(weeklyMinutes) of 180 weekly training minutes")
+            Text("Last 7 days · Calories include only workouts with recorded energy.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -110,7 +98,7 @@ struct WorkoutListView: View {
             WorkoutSectionHeader(title: "Training Split")
 
             ForEach(WorkoutType.allCases) { type in
-                let count = weeklyWorkouts.filter { $0.type == type }.count
+                let count = weeklyWorkouts.filter { $0.typeRaw == type.rawValue }.count
                 TrainingSplitRow(type: type, count: count, total: max(weeklyWorkouts.count, 1))
             }
 
@@ -160,12 +148,15 @@ struct WorkoutListView: View {
             if workouts.isEmpty {
                 EmptyStateView(title: "No workouts yet", message: "Add your first session to unlock training trends.", systemImage: "figure.run")
             } else {
-                VStack(spacing: 10) {
-                    ForEach(workouts.prefix(10)) { workout in
-                        WorkoutRow(workout: workout) {
-                            delete(workout)
+                LazyVStack(spacing: 10) {
+                    ForEach(workouts.prefix(shown), id: \.id) { workout in
+                        if workout.healthSource != nil {
+                            WorkoutRow(workout: workout)
+                        } else {
+                            WorkoutRow(workout: workout) { delete(workout) }
                         }
                     }
+                    if workouts.count > shown { Button("Show older workouts") { shown += 20 } }
                 }
             }
         }
@@ -179,7 +170,7 @@ struct WorkoutListView: View {
         try? modelContext.save()
 
         Task {
-            await DjangoSyncService.shared.deleteWorkout(id: deletedID)
+            await sync.deleteWorkout(id: deletedID)
         }
     }
 
@@ -188,7 +179,7 @@ struct WorkoutListView: View {
     }
 
     private var weeklyWorkouts: [Workout] {
-        workouts.filter { $0.date >= weekStart }
+        workouts.filter { $0.date >= weekStart && $0.date <= .now }
     }
 
     private var weeklyMinutes: Int {
@@ -210,34 +201,14 @@ struct WorkoutListView: View {
 
     private var workoutSummary: String {
         if workouts.isEmpty {
-            return "Start with one logged session, then build a training history recruiters can actually inspect."
+            return "Connect Apple Health or start a session from Today."
         }
-
-        return "\(weeklyWorkouts.count) sessions, \(weeklyMinutes) minutes, and \(weeklyCalories) calories logged over the last 7 days."
+        return "\(weeklyMinutes) training minutes in the last 7 days."
     }
 
     private var splitInsight: String {
-        if weeklyWorkouts.isEmpty {
-            return "No sessions this week yet. A simple strength or mobility workout is a strong first entry."
-        }
-
-        let strengthCount = weeklyWorkouts.filter { $0.type == .strength }.count
-        let mobilityCount = weeklyWorkouts.filter { $0.type == .mobility || $0.type == .yoga }.count
-        let cardioCount = weeklyWorkouts.filter { $0.type == .cardio || $0.type == .hiit }.count
-
-        if strengthCount == 0 {
-            return "Add one strength session to balance the week."
-        }
-
-        if mobilityCount == 0 {
-            return "Recovery work is missing. Add yoga or mobility to protect consistency."
-        }
-
-        if cardioCount == 0 {
-            return "Conditioning is light. Add cardio or HIIT if recovery feels good."
-        }
-
-        return "Balanced week. Keep the next session aligned with recovery."
+        let other = weeklyWorkouts.filter { $0.typeRaw == "Other" }.count
+        return other > 0 ? "\(other) uncategorized sessions count toward total time." : "Includes recorded workouts only. Daily activity isn’t added twice."
     }
 }
 
@@ -247,7 +218,7 @@ struct WorkoutRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: iconName)
+            Image(systemName: workout.typeRaw == "Other" ? "figure.mixed.cardio" : iconName)
                 .font(.title2)
                 .frame(width: 44, height: 44)
                 .foregroundStyle(FitnessTheme.primary)
@@ -265,10 +236,13 @@ struct WorkoutRow: View {
                     }
                 }
 
-                Text("\(workout.type.rawValue)  \(workout.durationMinutes) min  \(workout.caloriesBurned) cal")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                let duration = workout.durationMinutes > 0 ? "\(workout.durationMinutes) min" : "<1 min"
+                let energy = workout.caloriesBurned > 0 ? " · \(workout.caloriesBurned) kcal" : ""
+                Text("\(workout.typeRaw) · \(duration)\(energy)")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if workout.healthSource != nil {
+                    Label(workout.healthWatch ? "Apple Watch" : "Apple Health", systemImage: workout.healthWatch ? "applewatch" : "heart.fill").font(.caption)
+                }
 
                 Text(workout.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption2)

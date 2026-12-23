@@ -46,29 +46,23 @@ router.register(r'meals', MealViewSet, basename='meal')
 router.register(r'goals', FitnessGoalViewSet, basename='fitnessgoal')
 router.register(r'daily-activities', DailyActivityViewSet, basename='dailyactivity')
 
-# Phase 1 AI coaching endpoints.
-router.register(r'recovery', RecoveryStatusViewSet, basename='recovery')
-router.register(r'recommendations', RecoveryRecommendationViewSet, basename='recoveryrecommendation')
-router.register(r'meal-plans', MealPlanViewSet, basename='mealplan')
-router.register(r'daily-log', DailyLogViewSet, basename='dailylog')
-router.register(r'macros/burned', MacroBurnViewSet, basename='macroburn')
-router.register(r'insights', InsightViewSet, basename='insight')
-router.register(r'insight-goals', GoalViewSet, basename='insightgoal')
-router.register(r'workout-effectiveness', WorkoutEffectivenessViewSet, basename='workouteffectiveness')
+# Do not expose unreviewed, non-v1 analytics or community records by default.
+from django.conf import settings
+if getattr(settings, 'ENABLE_EXPERIMENTAL_FITNESS', False):
+    router.register(r'recovery', RecoveryStatusViewSet, basename='recovery')
+    router.register(r'recommendations', RecoveryRecommendationViewSet, basename='recoveryrecommendation')
+    router.register(r'meal-plans', MealPlanViewSet, basename='mealplan')
+    router.register(r'daily-log', DailyLogViewSet, basename='dailylog')
+    router.register(r'macros/burned', MacroBurnViewSet, basename='macroburn')
+    router.register(r'insights', InsightViewSet, basename='insight')
+    router.register(r'insight-goals', GoalViewSet, basename='insightgoal')
+    router.register(r'workout-effectiveness', WorkoutEffectivenessViewSet, basename='workouteffectiveness')
 
 # Phase 2 advanced workout, social, and gamification endpoints.
 router.register(r'workout-plans', WorkoutPlanViewSet, basename='workoutplan')
 router.register(r'workout-sessions', WorkoutSessionViewSet, basename='workoutsession')
-router.register(r'friends', FriendViewSet, basename='friend')
-router.register(r'challenges', ChallengeViewSet, basename='challenge')
-router.register(r'challenge-progress', ChallengeProgressViewSet, basename='challengeprogress')
-router.register(r'leaderboard', LeaderboardViewSet, basename='leaderboard')
-router.register(r'achievements', AchievementViewSet, basename='achievement')
-router.register(r'achievement-records', AchievementRecordViewSet, basename='achievementrecord')
-router.register(r'streaks', StreakViewSet, basename='streak')
+# Social and leaderboard scaffolding is not part of the private v1 API.
 router.register(r'badges', BadgeViewSet, basename='badge')
-router.register(r'badges-earned', BadgeUserViewSet, basename='badgeuser')
-router.register(r'gamification-records', GamificationAchievementRecordViewSet, basename='gamificationrecord')
 
 
 class HealthView(APIView):

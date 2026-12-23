@@ -7,13 +7,23 @@ OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:latest")
 
 
+def _local_post(url, **kwargs):
+    from urllib.parse import urlsplit
+    endpoint = urlsplit(url)
+    if endpoint.scheme not in ('http', 'https') or endpoint.hostname not in ('127.0.0.1', 'localhost', '::1') or endpoint.username is not None:
+        raise ValueError('Only local inference is enabled.')
+    with requests.Session() as session:
+        session.trust_env = False
+        return session.post(url, allow_redirects=False, **kwargs)
+
+
 def call_ollama(prompt: str) -> Dict[str, Any]:
     """
     Call local Ollama for AI reasoning.
     Returns dict with 'response' and 'error' fields.
     """
     try:
-        response = requests.post(
+        response = _local_post(
             f"{OLLAMA_HOST}/api/generate",
             json={
                 "model": OLLAMA_MODEL,
@@ -57,7 +67,7 @@ def call_ollama(prompt: str) -> Dict[str, Any]:
 def call_ollama_text(prompt: str, timeout: int = 60) -> Dict[str, Any]:
     """Call local Ollama for conversational text output. No paid OpenAI APIs."""
     try:
-        response = requests.post(
+        response = _local_post(
             f"{OLLAMA_HOST}/api/generate",
             json={
                 "model": OLLAMA_MODEL,

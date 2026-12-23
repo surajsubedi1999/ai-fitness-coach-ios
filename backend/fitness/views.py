@@ -1,4 +1,3 @@
-from django.db.models import Q
 from rest_framework import viewsets
 
 from .models import (
@@ -53,7 +52,7 @@ class ExerciseViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not getattr(user, 'is_authenticated', False):
             return Exercise.objects.none()
-        return Exercise.objects.select_related('workout').filter(Q(workout__user=user) | Q(workout__isnull=True))
+        return Exercise.objects.select_related('workout').filter(workout__user=user)
 
 
 class MealViewSet(OwnedByRequestUserMixin, viewsets.ModelViewSet):

@@ -110,6 +110,15 @@ class MeView(AuthResponseMixin, APIView):
     def get(self, request):
         return self.auth_response(request.user)
 
+    def delete(self, request):
+        from django.db import transaction
+        password = request.data.get('password')
+        if not isinstance(password, str) or not password or not request.user.check_password(password):
+            return Response({'detail': 'Check your password.'}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            request.user.delete()
+        return Response({'message': 'Account deleted.'})
+
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]

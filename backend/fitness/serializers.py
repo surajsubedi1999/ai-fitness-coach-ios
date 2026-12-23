@@ -10,6 +10,13 @@ from .models import (
 class ClientOwnedUUIDModelSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)
 
+    def validate_id(self, value):
+        if self.instance is None and self.Meta.model.objects.filter(pk=value).exists():
+            raise serializers.ValidationError('Record identifier unavailable.')
+        if self.instance is not None and self.instance.pk != value:
+            raise serializers.ValidationError('The record identifier cannot change.')
+        return value
+
     def create(self, validated_data):
         return self.Meta.model.objects.create(**validated_data)
 
@@ -23,9 +30,18 @@ class WorkoutSerializer(ClientOwnedUUIDModelSerializer):
 
 
 class ExerciseSerializer(serializers.ModelSerializer):
+    workout = serializers.PrimaryKeyRelatedField(queryset=Workout.objects.none())
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            fields['workout'].queryset = Workout.objects.filter(user=request.user)
+        return fields
+
     class Meta:
         model = Exercise
-        fields = ['id', 'name', 'sets', 'reps']
+        fields = ['id', 'name', 'sets', 'reps', 'workout']
 
 
 class MealSerializer(ClientOwnedUUIDModelSerializer):
@@ -37,7 +53,7 @@ class MealSerializer(ClientOwnedUUIDModelSerializer):
 
 
 class FitnessGoalSerializer(ClientOwnedUUIDModelSerializer):
-    progress = serializers.ReadOnlyField(source='progress')
+    progress = serializers.ReadOnlyField()
 
     class Meta:
         model = FitnessGoal

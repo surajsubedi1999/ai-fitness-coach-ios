@@ -12,3 +12,29 @@ backend/.env
 backend/__pycache__/
 backend/**/__pycache__/
 backend/**/*.pyc
+
+# Local planning, archived duplicates and handoff material
+/docs/release-*/
+/legacy/
+/backend/README.md
+/requirements.txt
+/FitnessDailySwiftUI/Services/DjangoAPIClient-Fixed.swift
+
+# Local configuration, signing and device artifacts
+.env
+.env.*
+!.env.example
+*.xcconfig
+*.mobileprovision
+*.p12
+*.pem
+*.key
+*.cer
+*.ipa
+*.xcarchive/
+*.xcresult/
+*.sqlite3*
+*.store*
+*.log
+__pycache__/
+.venv/

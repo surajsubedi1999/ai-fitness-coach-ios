@@ -4,17 +4,20 @@ struct CoachView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accountSession: AccountSession
     @StateObject private var viewModel = CoachViewModel()
+    @State private var useCoach = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     heroCard
-                    chatCard
-                    generatorCard
+                    Toggle("Use my synced fitness history and messages for AI coaching", isOn: $useCoach)
+                    if useCoach {
+                        chatCard
+                        generatorCard
+                    }
                     workoutPlansSection
                     exerciseLibrarySection
-                    socialSection
                     badgesSection
                 }
                 .padding()
@@ -31,6 +34,11 @@ struct CoachView: View {
                 .accessibilityLabel("Refresh coach data")
             }
             .task {
+                if let choices = viewModel.preferences {
+                    viewModel.goal = choices.goal == "Cardio" ? "endurance" : choices.goal.lowercased()
+                    viewModel.duration = choices.minutes
+                    viewModel.equipment = choices.gear == "None" ? "bodyweight" : choices.gear
+                }
                 await viewModel.refresh()
             }
             .alert("Coach", isPresented: $viewModel.isShowingAlert) {
@@ -46,7 +54,7 @@ struct CoachView: View {
             Label("Fitness Coach", systemImage: "sparkles")
                 .font(.headline)
                 .foregroundStyle(FitnessTheme.primary)
-            Text(accountSession.isAuthenticated ? "Workout plans, exercise guidance, challenges, and badges are connected to your account." : "Sign in to connect your coach to your saved fitness history.")
+            Text("Chat saves your questions to your account. It uses recent activity and conversation history. For general guidance only, not medical advice. Today’s workout works without chat.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if viewModel.isLoading {
@@ -61,15 +69,8 @@ struct CoachView: View {
     private var chatCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Real-time Coach Chat", systemImage: "message.fill")
+                Label("Coach chat", systemImage: "message.fill")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(FitnessTheme.primary)
-
-                Spacer()
-
-                Text("LIVE")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
             }
 
             if viewModel.chatMessages.isEmpty {
@@ -143,7 +144,7 @@ struct CoachView: View {
             HStack {
                 TextField("Equipment", text: $viewModel.equipment)
                     .textFieldStyle(.roundedBorder)
-                Stepper("\(viewModel.duration) min", value: $viewModel.duration, in: 15...90, step: 5)
+                Stepper("\(viewModel.duration) min", value: $viewModel.duration, in: 10...90, step: 5)
                     .frame(maxWidth: 150)
             }
 
@@ -256,7 +257,7 @@ struct CoachView: View {
                         VStack(spacing: 6) {
                             Image(systemName: badge.icon.isEmpty ? "star.fill" : badge.icon)
                                 .font(.title2)
-                                .foregroundStyle(.yellow)
+                                .foregroundStyle(FitnessTheme.warning)
                             Text(badge.name)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
@@ -316,7 +317,7 @@ private struct ChatBubble: View {
                     .foregroundStyle(isUser ? .white : .primary)
             }
             .padding(10)
-            .background(isUser ? FitnessTheme.secondary : FitnessTheme.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(isUser ? FitnessTheme.message : FitnessTheme.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             if !isUser { Spacer(minLength: 32) }
         }
@@ -351,7 +352,7 @@ final class CoachViewModel: ObservableObject {
 
         async let plansResult: Result<[AIWorkoutPlanDTO], Error> = load { try await service.fetchWorkoutPlans() }
         async let exercisesResult: Result<[AIExerciseLibraryDTO], Error> = load { try await service.fetchExercises() }
-        async let challengesResult: Result<[AIChallengeDTO], Error> = load { try await service.fetchChallenges() }
+
         async let badgesResult: Result<[AIBadgeDTO], Error> = load { try await service.fetchBadges() }
         async let chatResult: Result<[AIChatMessageDTO], Error> = load { try await service.fetchChatHistory() }
 
@@ -365,10 +366,6 @@ final class CoachViewModel: ObservableObject {
         case .failure: break
         }
 
-        switch await challengesResult {
-        case .success(let value): challenges = value
-        case .failure: break
-        }
 
         switch await badgesResult {
         case .success(let value): badges = value
@@ -400,33 +397,44 @@ final class CoachViewModel: ObservableObject {
         do {
             let response = try await service.sendChatMessage(message)
             chatMessages = response.messages
+        } catch AICoachAPIError.requestFailed(400, _) {
+            alertMessage = "Coach couldn’t answer this question. Stop if you feel pain or dizziness. For symptoms or dietary concerns, seek qualified medical advice."
+            isShowingAlert = true
         } catch {
-            alertMessage = error.localizedDescription
+            alertMessage = "Coach couldn’t connect. Your workout in Today is still available. Check your history before retrying."
             isShowingAlert = true
         }
+    }
+
+    var preferences: DailyChoices? {
+        guard let id = AccountSession.shared.user?.id,
+              let data = UserDefaults.standard.data(forKey: "today.preferences.\(id)") else { return nil }
+        return try? JSONDecoder().decode(DailyChoices.self, from: data)
     }
 
     func generateWorkout() async {
         isLoading = true
         defer { isLoading = false }
-
+        let prefs = preferences ?? DailyChoices()
+        let levels = ["Regular": "intermediate", "Experienced": "advanced"]
+        let exclusions = (prefs.excluded ?? []).map { ["Comfortable squats": "Squat", "Wall push-ups": "Push-up"][$0] ?? $0 }
         do {
             let request = AIWorkoutGenerationRequest(
                 goal: goal,
-                fitnessLevel: "intermediate",
+                fitnessLevel: levels[prefs.level] ?? "beginner",
                 equipment: equipment,
                 duration: duration,
-                location: "home",
-                energy: "medium",
+                location: prefs.place.lowercased(),
+                energy: Calendar.current.isDateInToday(prefs.checkedAt) ? prefs.energy.lowercased() : "medium",
                 focus: [goal],
-                avoid: []
+                avoid: exclusions
             )
             let plan = try await service.generateWorkout(request)
             workoutPlans.insert(plan, at: 0)
             alertMessage = "Generated \(plan.name)."
             isShowingAlert = true
         } catch {
-            alertMessage = error.localizedDescription
+            alertMessage = "Coach couldn’t connect. Your workout in Today is still available. Check your history before retrying."
             isShowingAlert = true
         }
     }

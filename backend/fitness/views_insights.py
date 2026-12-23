@@ -24,7 +24,6 @@ class InsightViewSet(viewsets.ModelViewSet):
     """Generate and retrieve actionable fitness insights."""
     queryset = Insight.objects.all()
     serializer_class = InsightSerializer
-    permission_classes = []
     filterset_fields = ['metric', 'is_relevant']
     ordering_fields = ['created_at']
 
@@ -77,7 +76,6 @@ class GoalViewSet(viewsets.ModelViewSet):
     """Create, track, and manage AI/insight goals."""
     queryset = Goal.objects.all()
     serializer_class = GoalSerializer
-    permission_classes = []
     filterset_fields = ['status']
     ordering_fields = ['streak_days']
 
@@ -116,7 +114,6 @@ class WorkoutEffectivenessViewSet(viewsets.ModelViewSet):
     """Track which exercises work best."""
     queryset = WorkoutEffectiveness.objects.all()
     serializer_class = WorkoutEffectivenessSerializer
-    permission_classes = []
     filterset_fields = ['exercise_name']
     ordering_fields = ['last_performed']
 

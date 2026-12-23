@@ -4,18 +4,27 @@ import SwiftData
 struct AddWorkoutView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var sync: DjangoSyncService
 
     @State private var name = ""
     @State private var type: WorkoutType = .strength
     @State private var duration = 45
-    @State private var calories = 300
+    @State private var calories = 0
+
+    init(name: String = "", type: WorkoutType = .strength, duration: Int = 45) {
+        _name = State(initialValue: name)
+        _type = State(initialValue: type)
+        _duration = State(initialValue: duration)
+    }
+    @State private var ended = Date.now
+    @State private var saveFailed = false
     @State private var isFavorite = false
 
     private let templates: [WorkoutTemplate] = [
-        WorkoutTemplate(name: "Full-body strength", type: .strength, duration: 50, calories: 420),
-        WorkoutTemplate(name: "Zone 2 run", type: .cardio, duration: 35, calories: 360),
-        WorkoutTemplate(name: "HIIT intervals", type: .hiit, duration: 24, calories: 330),
-        WorkoutTemplate(name: "Mobility reset", type: .mobility, duration: 20, calories: 110)
+        WorkoutTemplate(name: "Full-body strength", type: .strength, duration: 50),
+        WorkoutTemplate(name: "Zone 2 run", type: .cardio, duration: 35),
+        WorkoutTemplate(name: "HIIT intervals", type: .hiit, duration: 24),
+        WorkoutTemplate(name: "Mobility reset", type: .mobility, duration: 20)
     ]
 
     var body: some View {
@@ -34,7 +43,7 @@ struct AddWorkoutView: View {
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
-                                    Text("\(template.duration) min  \(template.calories) cal")
+                                    Text("\(template.duration) min")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -48,7 +57,8 @@ struct AddWorkoutView: View {
                 }
 
                 Section("Workout") {
-                    TextField("Name", text: $name)
+                    DatePicker("Finished", selection: $ended, in: ...Date.now)
+                    TextField("Name (optional)", text: $name)
 
                     Picker("Type", selection: $type) {
                         ForEach(WorkoutType.allCases) { type in
@@ -61,13 +71,7 @@ struct AddWorkoutView: View {
 
                 Section("Session Load") {
                     Stepper("Duration: \(duration) min", value: $duration, in: 5...240, step: 5)
-                    Stepper("Calories: \(calories)", value: $calories, in: 0...2000, step: 25)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        LoadPreviewRow(title: "Duration", value: Double(duration), target: 60, tint: FitnessTheme.primary)
-                        LoadPreviewRow(title: "Effort", value: Double(calories), target: 600, tint: FitnessTheme.accent)
-                    }
-                    .padding(.vertical, 4)
+                    Stepper(calories == 0 ? "Calories: not recorded" : "Calories: \(calories)", value: $calories, in: 0...2000, step: 25)
                 }
 
                 Section("Coach Note") {
@@ -87,9 +91,9 @@ struct AddWorkoutView: View {
                     Button("Save") {
                         saveWorkout()
                     }
-                    .disabled(trimmedName.isEmpty)
                 }
             }
+            .alert("Workout not saved. Check your device storage and try again.", isPresented: $saveFailed) { Button("OK") {} }
         }
     }
 
@@ -116,23 +120,24 @@ struct AddWorkoutView: View {
         name = template.name
         type = template.type
         duration = template.duration
-        calories = template.calories
+        calories = 0
     }
 
     private func saveWorkout() {
         let workout = Workout(
-            name: trimmedName,
+            name: trimmedName.isEmpty ? type.rawValue : trimmedName,
             type: type,
             durationMinutes: duration,
             caloriesBurned: calories,
-            date: .now,
+            date: ended,
             isFavorite: isFavorite
         )
         modelContext.insert(workout)
-        try? modelContext.save()
+        do { try modelContext.save() }
+        catch { modelContext.delete(workout); saveFailed = true; return }
 
         Task {
-            await DjangoSyncService.shared.upsert(workout)
+            await sync.upsert(workout)
         }
 
         dismiss()
@@ -159,27 +164,4 @@ private struct WorkoutTemplate: Identifiable {
     let name: String
     let type: WorkoutType
     let duration: Int
-    let calories: Int
-}
-
-private struct LoadPreviewRow: View {
-    let title: String
-    let value: Double
-    let target: Double
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("\(Int(value))")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.caption)
-
-            ProgressView(value: min(value / target, 1), total: 1)
-                .tint(tint)
-        }
-    }
 }

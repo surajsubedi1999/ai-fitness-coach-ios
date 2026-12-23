@@ -17,7 +17,6 @@ class RecoveryStatusViewSet(viewsets.ModelViewSet):
     """Recovery status API."""
     queryset = RecoveryStatus.objects.all()
     serializer_class = RecoveryStatusSerializer
-    permission_classes = []
     filterset_fields = ['is_processed']
     ordering_fields = ['created_at']
 
@@ -95,7 +94,6 @@ class RecoveryRecommendationViewSet(viewsets.ModelViewSet):
     """AI-generated recovery recommendations."""
     queryset = RecoveryRecommendation.objects.all()
     serializer_class = RecoveryRecommendationSerializer
-    permission_classes = []
     filterset_fields = ['recommended_action']
     ordering_fields = ['created_at']
 

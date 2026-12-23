@@ -1,10 +1,22 @@
 import SwiftUI
 import SwiftData
 
+struct ServiceLinks: View {
+    var body: some View {
+        ForEach(["Privacy", "Support"], id: \.self) { item in
+            if let raw = Bundle.main.object(forInfoDictionaryKey: "Fitness\(item)URL") as? String,
+               let url = URL(string: raw), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
+                Link(item == "Privacy" ? "Privacy policy" : "Help and support", destination: url).frame(minHeight: 44)
+            }
+        }
+    }
+}
+
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var sync: DjangoSyncService
     @EnvironmentObject private var accountSession: AccountSession
-    @Query(sort: \DailyActivity.date, order: .reverse) private var dailyActivities: [DailyActivity]
+
 
     @AppStorage("preferredTheme") private var preferredTheme = "System"
     @State private var authMode = AuthMode.login
@@ -14,11 +26,8 @@ struct SettingsView: View {
     @State private var firstName = ""
     @State private var lastName = ""
     @State private var isSyncingDjango = false
-    @State private var isSyncingHealth = false
     @State private var statusMessage: String?
     @State private var isShowingStatus = false
-
-    private let healthKitManager = HealthKitManager()
 
     var body: some View {
         NavigationStack {
@@ -27,10 +36,30 @@ struct SettingsView: View {
                 appearanceSection
                 djangoSyncSection
                 healthSection
-                marketReadySection
+                Section("Food and nutrition") {
+                    Button { showNutrition = true } label: {
+                        Label("Meals and nutrition", systemImage: "fork.knife")
+                    }
+                }
+                Section("Privacy") {
+                    ServiceLinks()
+                    Text("Training milestones use your workout history on this device. Turning off AI coaching does not delete past messages.").font(.footnote)
+                    Button("Delete account", role: .destructive) { deletionPrompt = true }
+                        .alert("Permanently delete your account?", isPresented: $deletionPrompt) {
+                            SecureField("Current password", text: $deletionPassword)
+                            Button("Cancel", role: .cancel) { deletionPassword = "" }
+                            Button("Delete permanently", role: .destructive) { Task { await deleteAccount() } }
+                                .disabled(deletionPassword.isEmpty)
+                        } message: { Text("This removes your account, synced fitness records, chat and this account’s history on this device. Apple Health is not changed.") }
+                }
             }
-            .navigationTitle("Settings")
-            .alert("FitnessDaily", isPresented: $isShowingStatus) {
+            .disabled(deleting)
+            .navigationTitle("Profile")
+            .sheet(isPresented: $showNutrition) {
+                NutritionView()
+                    .presentationDragIndicator(.visible)
+            }
+            .alert(FitnessTheme.name, isPresented: $isShowingStatus) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(statusMessage ?? accountSession.statusMessage ?? "Done.")
@@ -46,11 +75,6 @@ struct SettingsView: View {
             if accountSession.isAuthenticated, let user = accountSession.user {
                 LabeledContent("Signed in", value: user.displayName)
                 LabeledContent("Username", value: user.username)
-                if let counts = accountSession.counts {
-                    LabeledContent("Saved workouts", value: counts.workouts.formatted())
-                    LabeledContent("Saved meals", value: counts.meals.formatted())
-                    LabeledContent("Saved goals", value: counts.goals.formatted())
-                }
 
                 Button(role: .destructive) {
                     Task { await signOut() }
@@ -146,32 +170,33 @@ struct SettingsView: View {
     }
 
     private var healthSection: some View {
-        Section("Apple Health") {
-            Button {
-                syncAppleHealth()
-            } label: {
-                HStack {
-                    Label("Sync Today's Health Data", systemImage: "heart.text.square")
-                    Spacer()
-                    if isSyncingHealth {
-                        SwiftUI.ProgressView()
-                    }
-                }
-            }
-            .disabled(isSyncingHealth)
-
-            Text("Reads steps, active calories, exercise minutes, and walking/running distance from Apple Health, then saves them to your account when signed in.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
+        Section("Apple Health") { HealthConnection(controls: true) }
     }
 
-    private var marketReadySection: some View {
-        Section("Coming Soon") {
-            Label("Private progress saved to your account", systemImage: "person.crop.circle.badge.checkmark")
-            Label("Smarter workout recommendations", systemImage: "sparkles")
-            Label("Exercise library, challenges, badges, streaks", systemImage: "medal.fill")
-            Label("Better onboarding, reminders, and watch support", systemImage: "flag.checkered")
+    @State private var showNutrition = false
+    @State private var deletionPrompt = false
+    @State private var deletionPassword = ""
+    @State private var deleting = false
+
+    private func deleteAccount() async {
+        guard !deleting else { return }
+        deleting = true
+        defer { deleting = false; deletionPassword = "" }
+        do {
+            try await accountSession.deleteAccount(password: deletionPassword)
+        } catch {
+            showStatus("Couldn’t confirm deletion. Check your password and connection before trying again.")
+            return
+        }
+        do {
+            try modelContext.delete(model: TrainingDraft.self)
+            try modelContext.delete(model: Workout.self)
+            try modelContext.delete(model: Meal.self)
+            try modelContext.delete(model: FitnessGoal.self)
+            try modelContext.delete(model: DailyActivity.self)
+            try modelContext.save()
+        } catch {
+            accountSession.statusMessage = "Account deleted. Remove the app to clear remaining local data."
         }
     }
 
@@ -184,8 +209,8 @@ struct SettingsView: View {
         }
 
         if accountSession.isAuthenticated {
-            await DjangoSyncService.shared.refreshAll(in: modelContext)
-            await DjangoSyncService.shared.uploadLocalSnapshot(from: modelContext)
+            await sync.refreshAll(in: modelContext)
+            await sync.uploadLocalSnapshot(from: modelContext)
             password = ""
         }
 
@@ -201,60 +226,17 @@ struct SettingsView: View {
         isSyncingDjango = true
 
         Task {
-            await DjangoSyncService.shared.refreshAll(in: modelContext)
-            await DjangoSyncService.shared.uploadLocalSnapshot(from: modelContext)
-            await accountSession.bootstrap()
-            isSyncingDjango = false
-            showStatus("Sync finished for \(accountSession.user?.displayName ?? "this account").")
-        }
-    }
-
-    private func syncAppleHealth() {
-        isSyncingHealth = true
-
-        Task {
-            do {
-                try await healthKitManager.requestReadAuthorization()
-                let summary = try await healthKitManager.fetchTodaySummary()
-                let activity = upsertTodayActivity(with: summary)
-                if accountSession.isAuthenticated {
-                    await DjangoSyncService.shared.upsert(activity)
-                }
-
-                showStatus("Synced \(summary.steps.formatted()) steps, \(summary.activeMinutes) active minutes, \(summary.caloriesBurned) calories, and \(summary.distanceKilometers.formatted(.number.precision(.fractionLength(1)))) km.")
-            } catch {
-                showStatus(error.localizedDescription)
+            defer { isSyncingDjango = false }
+            guard await sync.refreshAll(in: modelContext),
+                  await sync.uploadLocalSnapshot(from: modelContext) else {
+                showStatus("Sync didn’t finish. Check your connection and try again.")
+                return
             }
-
-            isSyncingHealth = false
+            try? await accountSession.fetchSyncStatus()
+            showStatus("Sync finished.")
         }
     }
 
-    private func upsertTodayActivity(with summary: HealthSummary) -> DailyActivity {
-        let calendar = Calendar.current
-        let activity: DailyActivity
-
-        if let existingActivity = dailyActivities.first(where: { calendar.isDateInToday($0.date) }) {
-            existingActivity.steps = summary.steps
-            existingActivity.activeMinutes = summary.activeMinutes
-            existingActivity.caloriesBurned = summary.caloriesBurned
-            existingActivity.distanceKilometers = summary.distanceKilometers
-            activity = existingActivity
-        } else {
-            let newActivity = DailyActivity(
-                date: .now,
-                steps: summary.steps,
-                activeMinutes: summary.activeMinutes,
-                caloriesBurned: summary.caloriesBurned,
-                distanceKilometers: summary.distanceKilometers
-            )
-            modelContext.insert(newActivity)
-            activity = newActivity
-        }
-
-        try? modelContext.save()
-        return activity
-    }
 
     private func showStatus(_ message: String?) {
         statusMessage = message ?? "Done."

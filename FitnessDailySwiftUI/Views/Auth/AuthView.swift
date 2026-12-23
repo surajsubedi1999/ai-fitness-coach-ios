@@ -11,6 +11,7 @@ struct AuthView: View {
     @State private var firstName = ""
     @State private var lastName = ""
     @State private var showMessage = false
+    @State private var practicing = false
 
     var body: some View {
         NavigationStack {
@@ -21,15 +22,22 @@ struct AuthView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         hero
+                        Button { practicing = true } label: {
+                            Label("Try a workout without signing in", systemImage: "play.circle.fill")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }.workoutAction()
+                            .fullScreenCover(isPresented: $practicing) { PracticeWorkout() }
                         formCard
                         storageCard
+                        ServiceLinks()
                     }
                     .padding()
                 }
             }
             .navigationTitle(mode.title)
+            .tint(FitnessTheme.primary)
             .fitnessNavigationBarTitleDisplayModeInline()
-            .alert("Fitness Daily", isPresented: $showMessage) {
+            .alert(FitnessTheme.name, isPresented: $showMessage) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(accountSession.statusMessage ?? "Done.")
@@ -46,29 +54,25 @@ struct AuthView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "bolt.heart.fill")
+                Image(systemName: "leaf.fill")
                     .font(.system(size: 42, weight: .bold))
-                    .foregroundStyle(FitnessTheme.energy)
+                    .foregroundStyle(FitnessTheme.action)
                     .padding(14)
-                    .background(FitnessTheme.primary.opacity(0.14), in: Circle())
+                    .background(FitnessTheme.action.opacity(0.12), in: Circle())
                 Spacer()
                 Text("PERSONAL COACH")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(FitnessTheme.primary)
+                    .foregroundStyle(FitnessTheme.recovery)
                     .tracking(1.6)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(FitnessTheme.primary.opacity(0.12), in: Capsule())
             }
 
-            Text("Fitness Daily")
+            Text(FitnessTheme.name)
                 .font(.largeTitle.weight(.black))
-            Text("Sign in first, then your workouts, meals, goals, plans, and coach chat stay saved to your account.")
+            Text("Grow stronger, one set at a time. Start small, change the plan, and keep the progress you’ve made.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
         }
-        .padding()
-        .productCard()
+        .padding(22).foregroundStyle(.white)
+        .background(FitnessTheme.ink, in: RoundedRectangle(cornerRadius: 24))
     }
 
     private var formCard: some View {
@@ -135,13 +139,12 @@ struct AuthView: View {
 
     private var storageCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Your progress stays saved", systemImage: "icloud.and.arrow.up")
+            Label("Practice or save your progress", systemImage: "person.crop.circle")
                 .font(.headline)
-                .foregroundStyle(FitnessTheme.primary)
-            Text("After login, your workouts, meals, goals, and coach history are saved to your account so they can come back after reinstalling.")
+            Text("Practice stays in memory until you exit or quit. Sign in to keep your history and sync workouts, meals and goals when connected.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Label("Your coach uses your saved fitness history to give more personal guidance.", systemImage: "sparkles")
+            Label("AI coaching is optional. Choose whether to use your synced history and messages in Coach.", systemImage: "sparkles")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -176,7 +179,7 @@ private enum AuthScreenMode: String, CaseIterable, Identifiable {
 
     var buttonTitle: String {
         switch self {
-        case .login: "Login to Home"
+        case .login: "Sign in"
         case .register: "Create Account"
         }
     }

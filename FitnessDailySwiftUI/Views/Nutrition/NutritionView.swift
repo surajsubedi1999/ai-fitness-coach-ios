@@ -3,7 +3,9 @@ import SwiftData
 
 struct NutritionView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var sync: DjangoSyncService
     @Query(sort: \Meal.date, order: .reverse) private var meals: [Meal]
     @State private var isShowingAddMeal = false
 
@@ -23,12 +25,10 @@ struct NutritionView: View {
             .navigationTitle("Nutrition")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button {
-                    isShowingAddMeal = true
-                } label: {
-                    Image(systemName: "plus")
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Add Meal", systemImage: "plus") { isShowingAddMeal = true }
                 }
-                .accessibilityLabel("Add Meal")
             }
             .sheet(isPresented: $isShowingAddMeal) {
                 AddMealView()
@@ -166,7 +166,7 @@ struct NutritionView: View {
         try? modelContext.save()
 
         Task {
-            await DjangoSyncService.shared.deleteMeal(id: deletedID)
+            await sync.deleteMeal(id: deletedID)
         }
     }
 

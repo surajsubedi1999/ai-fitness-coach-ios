@@ -17,7 +17,6 @@ class StreakViewSet(viewsets.ModelViewSet):
     """
     queryset = Streak.objects.all()
     serializer_class = StreakSerializer
-    permission_classes = []
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -97,15 +96,15 @@ class StreakViewSet(viewsets.ModelViewSet):
         })
 
 
-class BadgeViewSet(viewsets.ModelViewSet):
+class BadgeViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Badges API
 
     Manage badge definitions and claims.
     """
+    http_method_names = ['get', 'head', 'options']
     queryset = Badge.objects.filter(is_active=True)
     serializer_class = BadgeSerializer
-    permission_classes = []
 
     @action(detail=False, methods=['get'])
     def available(self, request):
@@ -216,7 +215,6 @@ class BadgeUserViewSet(viewsets.ModelViewSet):
     """
     queryset = BadgeUser.objects.all()
     serializer_class = BadgeUserSerializer
-    permission_classes = []
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -232,7 +230,6 @@ class AchievementRecordViewSet(viewsets.ModelViewSet):
     """
     queryset = AchievementRecord.objects.all()
     serializer_class = AchievementRecordSerializer
-    permission_classes = []
 
     @action(detail=False, methods=['get'])
     def recent(self, request):

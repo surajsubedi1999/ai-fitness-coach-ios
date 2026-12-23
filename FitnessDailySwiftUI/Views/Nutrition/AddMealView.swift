@@ -4,6 +4,7 @@ import SwiftData
 struct AddMealView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var sync: DjangoSyncService
 
     @State private var name = ""
     @State private var type: MealType = .lunch
@@ -119,7 +120,7 @@ struct AddMealView: View {
         try? modelContext.save()
 
         Task {
-            await DjangoSyncService.shared.upsert(meal)
+            await sync.upsert(meal)
         }
 
         dismiss()

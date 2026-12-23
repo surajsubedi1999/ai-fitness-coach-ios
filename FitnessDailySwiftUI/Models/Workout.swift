@@ -20,6 +20,16 @@ final class Workout {
     var caloriesBurned: Int
     var date: Date
     var isFavorite: Bool
+    var sessionData: Data?
+    @Transient var healthSource: String?
+    @Transient var healthSeconds: Double?
+    @Transient var healthWatch = false
+    var stamp: SessionStamp {
+        SessionStamp(id: id, end: date, duration: healthSeconds ?? Double(durationMinutes) * 60, kind: typeRaw == "Other" ? name : typeRaw, source: healthSource ?? "local")
+    }
+    var training: TrainingSession? {
+        sessionData.flatMap { try? JSONDecoder().decode(TrainingSession.self, from: $0) }
+    }
 
     var type: WorkoutType {
         get { WorkoutType(rawValue: typeRaw) ?? .strength }
