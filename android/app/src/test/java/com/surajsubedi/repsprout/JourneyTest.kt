@@ -12,6 +12,18 @@ import org.robolectric.annotation.Config
 class JourneyTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private fun tap(text: String) { ui.onNodeWithText(text).performScrollTo().performClick() }
+    @Test fun profileExplainsReadOnlyAccessAndGuestStillWorks() {
+        tap("Profile")
+        ui.onNodeWithText("Health Connect").assertExists()
+        ui.onNodeWithText("never writes to Health Connect", substring = true).assertExists()
+        tap("Today"); tap("Start workout")
+        ui.onNodeWithText("Log set").assertExists()
+    }
+    @Test fun createAndCompleteGoal() {
+        tap("Progress"); tap("Set goal: 3 sessions in the next 7 days")
+        tap("Mark complete"); ui.activityRule.scenario.recreate()
+        ui.onNodeWithText("Completed · Undo").assertExists()
+    }
     @Test fun interruptedWorkoutRestoresPaused() {
         tap("Start workout"); tap("Log set")
         ui.activityRule.scenario.recreate()

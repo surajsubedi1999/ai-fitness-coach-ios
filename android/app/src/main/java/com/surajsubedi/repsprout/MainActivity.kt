@@ -28,10 +28,25 @@ private val format = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
 class MainActivity : ComponentActivity() {
     private val store by lazy { getSharedPreferences("training", MODE_PRIVATE) }
+    private var login by mutableStateOf<Login?>(null)
+    private val journalKey get() = login?.let { "account:${it.owner}" } ?: "journal"
+    private val vault by lazy { credentials(this) }
+    private fun loadJournal() {
+        journal = runCatching { store.getString(journalKey, null)?.let { format.decodeFromString<Journal>(it) } ?: Journal() }.getOrNull()
+    }
+    private fun switch(next: Login?, deleted: Boolean) {
+        if (next == null) vault.edit().clear().apply()
+        else vault.edit().putString("session", format.encodeToString(next)).apply()
+        val edit = store.edit().remove("healthOwner").putBoolean("signedIn", next != null)
+        if (deleted && login != null) edit.remove(journalKey)
+        edit.apply()
+        login = next
+        loadJournal()
+    }
     private var journal by mutableStateOf<Journal?>(null)
     private fun save(value: Journal) {
         val snapshot = value.copy(active = value.active?.pause(clock()))
-        store.edit().putString("journal", format.encodeToString(snapshot)).apply()
+        store.edit().putString(journalKey, format.encodeToString(snapshot)).apply()
         journal = value
     }
     override fun onStop() {
@@ -40,13 +55,23 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        journal = runCatching { store.getString("journal", null)?.let { format.decodeFromString<Journal>(it) } ?: Journal() }.getOrNull()
+        if (getSharedPreferences("training", MODE_PRIVATE).getBoolean("signedIn", false)) login = runCatching {
+            vault.getString("session", null)?.let { format.decodeFromString<Login>(it) }?.takeIf {
+                AccountApi.validRoot(it.host) && (BuildConfig.API.isEmpty() || it.host == BuildConfig.API)
+            }
+        }.getOrNull()
+        loadJournal()
         setContent {
             val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = coral, onPrimary = navy, background = navy, secondaryContainer = Color(0xff414777))
                 else lightColorScheme(primary = Color(0xffa63221), secondaryContainer = Color(0xffdfe2ff), background = Color(0xfffaf9ff))
             MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize(), color = colors.background) {
-                    journal?.let { Sprout(it, ::save) } ?: Text("Could not open your journal. Your saved data has not been replaced.", Modifier.safeDrawingPadding().padding(24.dp))
+                    val current = login
+                    key(current?.owner) {
+                        journal?.let { j ->
+                            Sprout(j, current, ::switch) { value -> if (login === current && journal === j) save(value) }
+                        } ?: Text("Could not open your journal. Your saved data has not been replaced.", Modifier.safeDrawingPadding().padding(24.dp))
+                    }
                 }
             }
         }
@@ -77,17 +102,40 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun Sprout(j: Journal, save: (Journal) -> Unit) {
+@Composable private fun Sprout(j: Journal, login: Login?, switch: (Login?, Boolean) -> Unit, save: (Journal) -> Unit) {
+    val owner = login?.owner ?: "guest"
+    var retry by remember { mutableIntStateOf(0) }
+    var syncStatus by remember { mutableStateOf("") }
+    var lastSynced by remember { mutableStateOf<Journal?>(null) }
+    LaunchedEffect(j, retry) {
+        if (login == null || j.active != null || j == lastSynced) return@LaunchedEffect
+        delay(500)
+        syncStatus = "Syncing…"
+        try {
+            val next = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AccountApi(login.host).sync(login, j) }
+            lastSynced = next
+            if (next != j) save(next)
+            syncStatus = "Account updated"
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: ApiError) {
+            if (e.code == 401 || e.code == 403) switch(null, false)
+            else syncStatus = "Sync incomplete. Try again."
+        } catch (_: Exception) { syncStatus = "Saved locally. Retry when connected." }
+    }
     var tab by rememberSaveable { mutableStateOf("Today") }
     var deadline by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirm by remember { mutableStateOf(false) }
     val today = LocalDate.now().toString()
     val p = if (today == j.checkIn) j.plan else j.plan.copy(energy = "Steady")
     fun plan(next: Plan) = save(j.copy(plan = next, checkIn = today))
+    val health = rememberHealth(owner)
+    val imported = remember(j.history, health.snapshot.workouts) { visibleReadings(j.history, health.snapshot.workouts, clock()) }
+    val days = j.trainingDays(imported)
+    val week = j.weekly(dates = days)
     val s = j.active
     Column(Modifier.safeDrawingPadding().padding(horizontal = 18.dp)) {
         Text("RepSprout", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.headlineMedium)
-        if (s == null) Choices("${j.stage()} · ${j.weekly()}/${p.weekly} days this week", listOf("Today", "Progress", "Coach", "Meals", "Profile"), tab) { tab = it }
+        if (s == null) Choices("${j.stage(days.size)} · $week/${p.weekly} days in 7", listOf("Today", "Progress", "Coach", "Meals", "Profile"), tab) { tab = it }
         key(tab, s?.id) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (s != null) Workout(j, s, { save(j.copy(active = it)) }, {
@@ -101,6 +149,13 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = { save(j.copy(active = Session(p, clock(), deadline))); deadline = null }, enabled = p.moves().isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = coral, contentColor = navy)) { Text("Start workout") }
                             }
                         }
+                        if (health.snapshot.totals.isNotEmpty()) {
+                            Text("Today · Health Connect", style = MaterialTheme.typography.titleMedium)
+                            Text(health.snapshot.totals.joinToString(" · "))
+                        }
+                        if (imported.isNotEmpty()) TextButton(onClick = { tab = "Progress" }) {
+                            Text("${imported.size} shared workouts · Review progress")
+                        }
                         FinishBy(deadline) { deadline = it }
                         Choices("How’s your energy?", listOf("Low", "Steady", "High"), p.energy) { plan(p.copy(energy = it)) }
                         Choices("Minutes available", listOf("10", "15", "20", "30", "45"), p.minutes.toString()) { plan(p.copy(minutes = it.toInt())) }
@@ -110,13 +165,20 @@ class MainActivity : ComponentActivity() {
                         Text("Start with easy movement. Rest as needed. Stop if anything hurts.")
                     }
                     "Progress" -> {
-                        Text("${j.days().size} training days · ${j.history.size} workouts", style = MaterialTheme.typography.titleLarge)
-                        LinearProgressIndicator({ (j.weekly().toFloat() / p.weekly).coerceAtMost(1f) }, Modifier.fillMaxWidth())
-                        if (j.history.isEmpty()) Text("Save your first set to begin your history. Rest days never take away a milestone.")
+                        Text("${days.size} training days · ${j.history.size + imported.size} workouts", style = MaterialTheme.typography.titleLarge)
+                        LinearProgressIndicator({ (week.toFloat() / p.weekly).coerceAtMost(1f) }, Modifier.fillMaxWidth())
+                        if (j.history.isEmpty() && imported.isEmpty()) Text("Log a set or connect Health Connect in Profile to see your progress.")
+                        Goals(j, save)
+                        if (imported.isNotEmpty()) Text("Health Connect · last 30 days", style = MaterialTheme.typography.titleMedium)
+                        imported.forEach { row ->
+                            val date = Instant.ofEpochSecond(row.end).atZone(ZoneId.systemDefault()).toLocalDate()
+                            Text("$date · ${row.label} · ${duration(row.seconds)}\n${row.source}")
+                        }
+                        if (j.history.isNotEmpty()) Text("RepSprout workouts", style = MaterialTheme.typography.titleMedium)
                         j.history.forEach { past ->
                             val day = Instant.ofEpochSecond(past.finished!!).atZone(ZoneId.systemDefault()).toLocalDate()
                             Card { Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                Text("$day · ${duration(past.elapsed)} · ${past.effort}", style = MaterialTheme.typography.titleMedium)
+                                Text("${past.title} · $day · ${duration(past.elapsed)} · ${past.effort}", style = MaterialTheme.typography.titleMedium)
                                 past.entries.forEach { Text("${it.move} · ${it.label(p.pounds)} ${it.note}") }
                             } }
                         }
@@ -124,15 +186,18 @@ class MainActivity : ComponentActivity() {
                     "Coach" -> {
                         Text("On-device suggestions", style = MaterialTheme.typography.titleLarge)
                         Text(when {
-                            j.weekly() >= p.weekly -> "You met your weekly goal. Take time to recover."
+                            week >= p.weekly -> "You met your weekly goal. Take time to recover."
                             j.history.firstOrNull()?.effort == "Hard" || p.energy == "Low" -> "Keep it light today. Try gentle mobility or take a rest day."
-                            j.weekly() == 0 -> "Try a short session. There’s no need to catch up on missed days."
-                            else -> "You trained on ${j.weekly()} days in the last week. Keep your next ${p.goal.lowercase()} session comfortable."
+                            week == 0 -> "Try a short session. There’s no need to catch up on missed days."
+                            else -> "You trained on ${week} days in the last week. Keep your next ${p.goal.lowercase()} session comfortable."
                         })
                         Button(onClick = { plan(p.copy(minutes = 10, energy = "Low")); tab = "Today" }) { Text("Preview 10 gentle minutes") }
+                        ServerCoach(login)
                     }
                     "Meals" -> Meals(j, today, save)
                     else -> {
+                        health.controls()
+                        AccountControls(login, syncStatus, { lastSynced = null; retry++ }, switch)
                         Choices("Training days per week", (1..7).map { it.toString() }, p.weekly.toString()) { plan(p.copy(weekly = it.toInt())) }
                         Choices("Weights", listOf("kg", "lb"), if (p.pounds) "lb" else "kg") { plan(p.copy(pounds = it == "lb")) }
                         Choices("Experience", listOf("Beginner", "Experienced"), if (p.beginner) "Beginner" else "Experienced") { plan(p.copy(beginner = it == "Beginner")) }
@@ -140,8 +205,10 @@ class MainActivity : ComponentActivity() {
                         cues.keys.forEach { move -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(move in p.excluded, { plan(p.copy(excluded = if (it) p.excluded + move else p.excluded - move)) }); Text(move)
                         } }
-                        Text("This journal stays on this device. Uninstalling removes local records.")
-                        OutlinedButton(onClick = { confirm = true }) { Text("Erase local journal") }
+                        if (login == null) {
+                            Text("Guest workouts stay on this device. Erasing the journal won’t change Health Connect.")
+                            OutlinedButton(onClick = { confirm = true }) { Text("Erase local journal") }
+                        }
                     }
                 }
             }

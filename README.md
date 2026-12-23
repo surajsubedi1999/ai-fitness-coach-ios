@@ -4,11 +4,19 @@ I built RepSprout for the days when the workout I planned isn't the one I can ac
 
 RepSprout has two native clients. `ios/` uses SwiftUI and SwiftData, with optional HealthKit access and a Django REST API in `backend/` for account sync and coaching. `android/` uses Kotlin and Jetpack Compose. **Both are development previews**, not store releases.
 
-## Try the offline Android version
+## Try RepSprout on Android
 
-Open `android/` in Android Studio with JDK 17 and Android SDK 35. Run `app` on API 26 or newer. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` to build and check it.
+Open `android/` in Android Studio with JDK 17 and Android SDK 36. The app runs on API 26 or newer. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
 
-Start a workout, log a set, choose **10 min left** under Workout Rescue, and finish. Progress shows the original set. Backgrounding pauses the workout, not a fixed Finish by deadline. The journal is local to this installation: no account sync, Health Connect, wearable imports or AI chat. Coach offers rule-based suggestions. Profile lets you clear your local journal.
+Start a workout, log a set, choose **10 min left** under Workout Rescue, and finish. Progress shows the original set. Backgrounding pauses the workout, not a fixed Finish by deadline.
+
+**Already tracked this morning’s walk?** In Profile, connect Health Connect and select what to share. Today shows available daily totals, including optional average heart rate and sleep since midnight. Progress includes completed workouts from the last 30 days, with the source app. Your watch companion must first write to Health Connect. This isn't a Wear OS app and it doesn't infer reps or weights. Health Connect requires a supported Android device; workouts still work without it.
+
+Reads refresh on foreground, every five minutes while active and on demand. Imported records and totals stay in memory, never in Django or chat. A matching workout ID or a similar session from a different source can suppress a duplicate. Matching is approximate. Disconnect to clear the view; revoke permissions in Android settings. Switching accounts clears the connection.
+
+**Optional accounts:** choose **Profile → Connect a RepSprout server** and enter a trusted HTTPS Django root ending in `/api/`. Builds can instead pin it with the local Gradle property `FITNESS_API_BASE_URL`. Without an endpoint, the app uses a guest journal and on-device coaching. Signing in opens a separate journal. The Android client syncs completed workout summaries, meals and goals by UUID, not set notes or unfinished drafts. Chat uses the same server-side Ollama service as iOS. It needs a running model. Account deletion asks for the password and removes server data and that account’s local journal on this device.
+
+For the optional Android integration test, point `REPSPROUT_TEST_PORT` at a disposable loopback Django **test database only** before running `:app:testDebugUnitTest --rerun-tasks`. The test creates and deletes synthetic accounts. It skips when no port is supplied.
 
 ![RepSprout in practice mode: choosing a workout, logging a set, and resting between exercises](media/repsprout.png)
 
