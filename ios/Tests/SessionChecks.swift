@@ -39,6 +39,27 @@ import Foundation
         }
         precondition(s.targetSeconds == 1242)
         s.complete(t + 323); precondition(s.sets.count == 2 && s.sets.last?.seconds == 20)
+        // Old drafts have no finishBy key. A real-world deadline runs through pauses.
+        precondition(restored.finishBy == nil)
+        var deadline = restored
+        deadline.finishBy = t + 180
+        let decoded = try JSONDecoder().decode(TrainingSession.self, from: JSONEncoder().encode(deadline))
+        precondition(decoded == deadline && decoded.remaining(t + 90) == 90)
+        precondition(decoded.finishPhase(t + 98) == .wrapUp && decoded.rest(t + 98) == 22)
+        precondition(decoded.finishPhase(t + 180) == .reached && decoded.remaining(t + 200) == 0)
+        deadline.resume(t + 100)
+        deadline.rescue("20", now: t + 101)
+        deadline.rescue("No equipment", now: t + 101)
+        precondition(deadline.remaining(t + 101) == 79 && deadline.sets == restored.sets)
+        deadline.finishBy = nil
+        precondition(deadline.remaining(t + 101) == 1200)
+        deadline.finishBy = t + 2000
+        precondition(deadline.remaining(t + 101) == 1200)
+        var timed = TrainingSession(title: "Mobility", category: "Mobility", moves: TrainingSession.gentle, excluded: [], minutes: 10, now: t)
+        timed.finishBy = t + 100
+        precondition(timed.finishPhase(t + 9) == .training && timed.finishPhase(t + 10) == .wrapUp)
+        precondition(timed.finishPhase(t + 101) == .reached && timed.sets.isEmpty)
+        print("Finish by checks passed: legacy drafts, persistence, pause, rest, rescue, plan cap, removal, timed moves, expiry")
         print("Session checks passed: exclusion, duration, pause, recovery, sets, units, rest, rescue, timed sets")
     }
 }

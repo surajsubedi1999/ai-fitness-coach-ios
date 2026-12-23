@@ -2,7 +2,13 @@
 
 I built RepSprout for the days when the workout I planned isn't the one I can actually do. If I have ten minutes left or the equipment I wanted is taken, I want to change the rest of the session without losing the sets I've already finished.
 
-RepSprout is a native iPhone app built with SwiftUI and SwiftData, with a Django REST API for account sync and optional coaching. **This is a development preview**, not an App Store release.
+RepSprout has two native clients. `ios/` uses SwiftUI and SwiftData, with optional HealthKit access and a Django REST API in `backend/` for account sync and coaching. `android/` uses Kotlin and Jetpack Compose. **Both are development previews**, not store releases.
+
+## Try the offline Android version
+
+Open `android/` in Android Studio with JDK 17 and Android SDK 35. Run `app` on API 26 or newer. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` to build and check it.
+
+Start a workout, log a set, choose **10 min left** under Workout Rescue, and finish. Progress shows the original set. Backgrounding pauses the workout, not a fixed Finish by deadline. The journal is local to this installation: no account sync, Health Connect, wearable imports or AI chat. Coach offers rule-based suggestions. Profile lets you clear your local journal.
 
 ![RepSprout in practice mode: choosing a workout, logging a set, and resting between exercises](media/repsprout.png)
 
@@ -10,7 +16,7 @@ RepSprout is a native iPhone app built with SwiftUI and SwiftData, with a Django
 
 ## Try a workout first
 
-Open `FitnessDailySwiftUI.xcodeproj` in Xcode, choose the **FitnessDailySwiftUI** scheme and an iPhone simulator running iOS 17 or later, then press **⌘R**. The project still uses its original name; the app appears as **RepSprout**.
+Open `ios/FitnessDailySwiftUI.xcodeproj` in Xcode, choose the **FitnessDailySwiftUI** scheme and an iPhone simulator running iOS 17 or later, then press **⌘R**. The project still uses its original name; the app appears as **RepSprout**.
 
 1. Tap **Try a workout without signing in**. Choose Strength, Home and no equipment.
 2. Choose **Show my workout → View workout → Start workout**.
@@ -22,6 +28,7 @@ Practice runs in memory without a server, Apple Health or an AI model. Leaving p
 ## What's in this version
 
 - **Today** uses time, equipment, energy and exercise preferences to suggest a routine. The workout itself doesn't depend on a model response.
+- **Finish by** adds a clock deadline before or during a workout. Pausing freezes workout time, not the deadline. RepSprout checks the earlier of the planned duration and the deadline, allowing for the current rest, a timed movement and a minute to cool down. It offers to finish with the sets already recorded. This is an in-app cue, not an alarm or an automatic completion.
 - **Workout Rescue** changes the remaining plan. You can swap a movement, extend a rest, or save a session to resume later. Log reps, weight in kg or lb, or time, depending on the movement.
 - **Progress** counts distinct training days. Three sessions on one day count as one day, and taking a day off doesn't erase a milestone.
 - **Apple Health** can show completed workouts, including sessions recorded by Apple Watch, alongside the ones you log here. The app also reads shared steps, exercise minutes, active energy and walking/running distance. Manual entries are still useful for missing sessions and details like reps or weight.
@@ -58,9 +65,9 @@ For optional chat, run Ollama on the backend machine. The defaults are `OLLAMA_H
 Run these from the repository root with Xcode selected and the backend environment created above:
 
 ```sh
-swiftc FitnessDailySwiftUI/Models/TrainingSession.swift Tests/SessionChecks.swift -o "$TMPDIR/session-checks"
+swiftc ios/FitnessDailySwiftUI/Models/TrainingSession.swift ios/Tests/SessionChecks.swift -o "$TMPDIR/session-checks"
 "$TMPDIR/session-checks"
-swiftc FitnessDailySwiftUI/Services/HealthKitManager.swift Tests/HealthChecks.swift -o "$TMPDIR/health-checks"
+swiftc ios/FitnessDailySwiftUI/Services/HealthKitManager.swift ios/Tests/HealthChecks.swift -o "$TMPDIR/health-checks"
 "$TMPDIR/health-checks"
 backend/.venv/bin/python backend/manage.py check
 backend/.venv/bin/python backend/manage.py test fitness --noinput
@@ -70,6 +77,6 @@ The Swift checks exercise workout state, milestones and duplicate matching. The 
 
 ## Before distribution
 
-A physical iPhone needs a signed build and a reachable HTTPS API for account features. Set `FITNESS_API_BASE_URL` to the API root ending in `/api/`. Configure `FITNESS_PRIVACY_URL` and `FITNESS_SUPPORT_URL` before distribution. `Tests/ReviewConfig.py` checks the built app's Info.plist for these URLs; it does not verify the services themselves.
+A physical iPhone needs a signed build and a reachable HTTPS API for account features. Set `FITNESS_API_BASE_URL` to the API root ending in `/api/`. Configure `FITNESS_PRIVACY_URL` and `FITNESS_SUPPORT_URL` before distribution. `ios/Tests/ReviewConfig.py` checks the built app's Info.plist for these URLs; it does not verify the services themselves.
 
 The local Django defaults are for development only. Before shipping, verify production configuration, account recovery, privacy disclosures, device behavior and signing. No production service or App Store download is implied by this repository.

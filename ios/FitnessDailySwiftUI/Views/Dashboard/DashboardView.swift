@@ -95,6 +95,7 @@ private struct TodayView: View {
     }
     @State private var active: Presentation?
     @State private var draftError = false
+    @State private var finishBy: Date?
     private let key: String?
 
     init(userID: Int?) {
@@ -240,16 +241,35 @@ private struct TodayView: View {
                 Text("Start with 1 minute of easy walking or marching.")
                 Text(choices.pace)
             }
-            Section("Repeat in order for up to \(choices.minutes - 2) minutes") {
+            if drafts.isEmpty {
+                Section("Need to leave on time?") {
+                    FinishByPicker(deadline: $finishBy)
+                    if let finishBy {
+                        TimelineView(.periodic(from: .now, by: 1)) { tick in
+                            let available = min(choices.minutes * 60, Int(finishBy.timeIntervalSince(tick.date)))
+                            if available > 120 {
+                                Text("Up to \((available - 120) / 60)m \((available - 120) % 60)s for exercises and rest after warm-up and cool-down.")
+                            }
+                        }
+                    }
+                }
+            }
+            Section(finishBy == nil ? "Repeat in order for up to \(choices.minutes - 2) minutes" : "Repeat in order while time allows") {
                 ForEach(Array(choices.movements.enumerated()), id: \.offset) { i, move in
                     Text("\(i + 1).  \(move)")
                 }
             }
             Section {
                 Text("Finish with 1 minute at an easy pace. Stop if anything hurts.")
-                Button(drafts.isEmpty ? "Start workout" : "Resume workout") { start() }
-                    .workoutAction()
-                    .disabled(choices.movements.isEmpty)
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let tooLate = drafts.isEmpty && (finishBy?.timeIntervalSince(tick.date) ?? .infinity) <= 120
+                    VStack {
+                        if tooLate { Text("Allow more than two minutes. Change or remove your finish time above.").font(.callout) }
+                        Button(drafts.isEmpty ? "Start workout" : "Resume workout") { start() }
+                            .workoutAction()
+                            .disabled(choices.movements.isEmpty || tooLate)
+                    }
+                }
             } footer: { Text("Log each completed set. You can adjust the remaining workout anytime.") }
         }.navigationTitle(choices.title).navigationBarTitleDisplayMode(.inline)
     }
@@ -264,12 +284,15 @@ private struct TodayView: View {
         if let draft = drafts.first { open(draft); return }
         let category: WorkoutType = choices.recovery ? .mobility : choices.goal == "Endurance" ? .cardio : .strength
         var session = TrainingSession(title: choices.title, category: category.rawValue, moves: choices.movements, excluded: choices.excluded ?? [], minutes: choices.minutes)
+        if let finishBy, finishBy.timeIntervalSinceNow <= 120 { return }
+        session.finishBy = finishBy
         session.interval = choices.level == "Starting out" ? 20 : choices.energy == "High" ? 40 : 30
         if saved.first?.training?.effort == "Too hard" { session.reps = 5; session.interval = 20; session.change = "Starting lighter after your last session. Adjust as needed." }
         do {
             let draft = try TrainingDraft(session)
             context.insert(draft)
             try context.save()
+            finishBy = nil
             open(draft)
         } catch { context.rollback(); draftError = true }
     }

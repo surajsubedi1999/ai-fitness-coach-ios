@@ -8,6 +8,52 @@ import SwiftData
     var session: TrainingSession? { try? JSONDecoder().decode(TrainingSession.self, from: data) }
 }
 
+/// Shared by the plan preview and an in-progress workout. Edits only apply on confirmation.
+struct FinishByPicker: View {
+    @Binding var deadline: Date?
+    @State private var showing = false
+    @State private var choice = Date.now
+
+    var body: some View {
+        Button {
+            let now = Date.now
+            choice = deadline.flatMap { $0 > now ? $0 : nil } ?? now.addingTimeInterval(15 * 60)
+            showing = true
+        } label: {
+            Label(deadline.map { "Finish by \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Set a finish time", systemImage: "clock.badge.checkmark")
+                .frame(minHeight: 44)
+        }
+        .sheet(isPresented: $showing) {
+            NavigationStack {
+                Form {
+                    Section {
+                        DatePicker("Finish by", selection: $choice, displayedComponents: [.date, .hourAndMinute])
+                    } footer: {
+                        Text("Choose when you need to stop. The earlier of this time and your workout target wins. Pauses won’t move the deadline. Allow a minute to cool down. Cues appear in the workout, not as notifications.")
+                    }
+                    TimelineView(.periodic(from: .now, by: 1)) { tick in
+                        let end = Calendar.current.dateInterval(of: .minute, for: choice)?.start ?? choice
+                        if end <= tick.date {
+                            Text("Choose a future time.")
+                        } else {
+                            Button("Set finish time") {
+                                guard end > .now else { return }
+                                deadline = end
+                                showing = false
+                            }
+                        }
+                    }
+                    if deadline != nil {
+                        Button("Remove finish time", role: .destructive) { deadline = nil; showing = false }
+                    }
+                }
+                .navigationTitle("Finish by")
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showing = false } } }
+            }
+        }
+    }
+}
+
 struct ActiveTraining: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -92,6 +138,7 @@ struct ActiveTraining: View {
 
     private var rescueControls: some View {
                     Section("Workout Rescue") {
+                        FinishByPicker(deadline: $session.finishBy)
                         Menu("Adjust remaining workout") {
                             ForEach(["10", "15", "20", "Home", "No equipment", "Easier", "Quiet"], id: \.self) { option in
                                 Button(Int(option) == nil ? option : "\(option) min left") { session.rescue(option, now: .now) }
@@ -116,12 +163,26 @@ struct ActiveTraining: View {
                 Button(paused ? "Resume" : "Pause") { if paused { session.resume(.now) } else { session.pause(.now) } }
                     .buttonStyle(.bordered)
             }
-            let target = Double(session.targetSeconds)
+            let target = max(1, session.time(now) + session.remaining(now))
             ProgressView(value: min(session.time(now), target), total: target)
                 .tint(rest > 0 || paused ? FitnessTheme.recovery : FitnessTheme.action)
                 .accessibilityLabel("Time toward your plan")
-            if session.time(now) >= target {
-                Button("Time reached · Finish and cool down") { confirm = true }.disabled(session.sets.isEmpty)
+            let stage = session.finishPhase(now)
+            if let finish = session.finishBy {
+                Label("Finish by \(finish.formatted(date: .omitted, time: .shortened))", systemImage: "clock")
+                Text("\(clock(ceil(session.remaining(now)))) left · includes cool-down")
+                    .font(.headline.monospacedDigit())
+            }
+            if stage != .training {
+                Label(stage == .reached ? "Time’s up" : "Time to wind down", systemImage: "leaf.fill")
+                    .font(.headline)
+                Text("Take your full rest. Cool down at an easy pace instead of rushing another set.").font(.callout)
+                if !session.sets.isEmpty {
+                    Button("Finish with \(session.sets.count) logged \(session.sets.count == 1 ? "set" : "sets")") { confirm = true }
+                        .buttonStyle(.bordered)
+                } else {
+                    Text("No sets logged yet. Save & close to continue later.").font(.callout)
+                }
             }
             if paused {
                 Label("Paused. Take the time you need.", systemImage: "pause.circle")
@@ -142,9 +203,14 @@ struct ActiveTraining: View {
                     Text("Feeling comfortable? Try one more rep only if your form stays steady. Stop if it hurts.").font(.callout)
                 }
                 let amount = session.timed ? "\(session.interval) sec" : "\(session.reps) reps"
-                Button { session.complete(.now) } label: { Label("Log \(amount)", systemImage: "checkmark").frame(maxWidth: .infinity) }
-                    .workoutAction()
-                    .accessibilityHint("Records the displayed amount for \(session.current). Adjust below before logging.")
+                if stage == .training {
+                    Button { session.complete(.now) } label: { Label("Log \(amount)", systemImage: "checkmark").frame(maxWidth: .infinity) }
+                        .workoutAction()
+                        .accessibilityHint("Records the displayed amount for \(session.current). Adjust below before logging.")
+                } else {
+                    Button("Log already completed \(amount)") { session.complete(.now) }
+                        .buttonStyle(.bordered)
+                }
             }
         }.foregroundStyle(.white).tint(FitnessTheme.recovery).buttonStyle(.borderless)
             .padding().background(FitnessTheme.ink, in: RoundedRectangle(cornerRadius: 20))

@@ -41,6 +41,24 @@ struct TrainingSession: Codable, Identifiable, Equatable {
     var moves: [String]
     var excluded: Set<String>
     var targetSeconds: Int
+    // Optional so existing Codable drafts and completed workouts remain readable.
+    var finishBy: Date?
+
+    enum FinishPhase: Equatable { case training, wrapUp, reached }
+
+    /// A pause stops active time, never the user's real-world deadline.
+    func remaining(_ now: Date) -> TimeInterval {
+        let planned = Double(targetSeconds) - time(now)
+        return max(0, min(planned, finishBy?.timeIntervalSince(now) ?? planned))
+    }
+
+    func finishPhase(_ now: Date) -> FinishPhase {
+        let left = remaining(now)
+        guard left > 0 else { return .reached }
+        // Reserve the plan's one-minute cool-down. Never ask someone to cut rest short.
+        let nextInterval = timed ? interval : 0
+        return left <= Double(60 + rest(now) + nextInterval) ? .wrapUp : .training
+    }
     var elapsed = 0.0
     var runningSince: Date?
     var restUntil = 0.0
@@ -90,7 +108,7 @@ struct TrainingSession: Codable, Identifiable, Equatable {
         }
     }
     func canSuggestRep(_ now: Date) -> Bool {
-        guard runningSince != nil, !timed, rest(now) == 0, time(now) < Double(targetSeconds),
+        guard runningSince != nil, !timed, rest(now) == 0, finishPhase(now) == .training, finishBy == nil,
               ["Comfortable squats", "Calf raises", "Wall push-ups"].contains(current),
               change.isEmpty, effort == "Easy", reps < 100, kilograms == 0,
               let prior = sets.last(where: { $0.exercise == current }) else { return false }
@@ -111,7 +129,7 @@ struct TrainingSession: Codable, Identifiable, Equatable {
     mutating func rescue(_ option: String, now: Date) {
         if let minutes = Int(option) {
             targetSeconds = Int(time(now)) + minutes * 60
-            change = "\(minutes) minutes left, including your cool-down."
+            change = finishBy == nil ? "\(minutes) minutes left, including your cool-down." : "Plan adjusted to \(minutes) more minutes. Your finish time still applies."
             return
         }
         let easier = option == "Easier" || option == "Quiet"

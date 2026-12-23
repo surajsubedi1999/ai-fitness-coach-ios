@@ -18,7 +18,15 @@ backend/**/*.pyc
 /legacy/
 /backend/README.md
 /requirements.txt
-/FitnessDailySwiftUI/Services/DjangoAPIClient-Fixed.swift
+/ios/FitnessDailySwiftUI/Services/DjangoAPIClient-Fixed.swift
+/android/.gradle/
+/android/.kotlin/
+/android/.idea/
+/android/local.properties
+*.jks
+*.keystore
+*.apk
+*.aab
 
 # Local configuration, signing and device artifacts
 .env
