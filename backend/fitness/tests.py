@@ -14,6 +14,19 @@ class AccountBoundaryTests(APITestCase):
         token = Token.objects.create(user=self.owner)
         self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
 
+    def test_private_api_responses_are_not_cacheable(self):
+        for path in ('/api/auth/me/', self.chat, '/api/workouts/'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                directives = response.get('Cache-Control', '').split(', ')
+                self.assertIn('private', directives)
+                self.assertIn('no-store', directives)
+        self.client.credentials()
+        denied = self.client.get(self.chat)
+        self.assertIn(denied.status_code, (401, 403))
+        self.assertIn('no-store', denied.get('Cache-Control', ''))
+
     def test_private_collections_require_login(self):
         from .urls import router
         self.client.credentials()
