@@ -50,6 +50,10 @@ HealthKit is a **read-only view**, not another upload queue. Connect it in **Pro
 
 The app looks for Health changes while open and reloads when it returns to the foreground. It uses sample IDs and compares activity category, finish time and duration to reduce duplicates across sources. This is a heuristic: two recordings may still disagree. There is no separate watchOS app or live wrist tracking. A paired Watch and iPhone are still needed to verify the complete sync path.
 
+### Coach conversation boundaries
+
+Edit [COACH_POLICY.md](backend/fitness/COACH_POLICY.md) to adjust the local model’s voice and scope. Restart Django after edits. [Server checks](backend/fitness/services/coach_policy.py) also screen common off-topic requests, attempts to override instructions and unsafe replies. These checks are heuristics, not a guarantee. The model gets the current message, up to two recent exchanges and active goal types, not the complete synced account. The server handles timed circuits separately.
+
 ## Run the API locally
 
 Use Python 3.11. From the repository root:

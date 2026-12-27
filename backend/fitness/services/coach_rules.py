@@ -60,7 +60,7 @@ def rule_reply(user, message, previous):
     planning = re.search(r'\b(workout|routine|circuit|training plan|work out|train today|exercise plan)\b', text)
     if not (duration or follow_up or planning or 'what should i train' in text):
         return None, {}
-    if not duration and not follow_up and re.search(r'\b(why|logged|history|last|yesterday|explain)\b', text):
+    if not duration and not follow_up and re.search(r'\b(why|logged|history|last|yesterday|explain|nervous|anxious|missed|guilty|scared|motivation)\b', text):
         return None, {}
     if len(duration) > 1 or re.search(r'\d\s*(?:[-–.]|to)\s*\d|\bhours?\b|\bseconds?\b', text):
         return 'Choose one whole-minute workout length from 5 to 30 minutes, including rests.', {}
