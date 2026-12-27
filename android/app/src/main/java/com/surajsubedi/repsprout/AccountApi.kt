@@ -6,6 +6,9 @@ import java.time.*
 import org.json.JSONObject
 import kotlinx.serialization.Serializable
 
+// Reauthentication can return the same account and token. Only the initiating login owns its callbacks.
+internal fun sameSession(started: Login?, current: Login?) = started === current
+
 @Serializable class Login(val user: Long, val name: String, val token: String, val host: String) {
     val owner get() = "$host:$user:$name"
 }

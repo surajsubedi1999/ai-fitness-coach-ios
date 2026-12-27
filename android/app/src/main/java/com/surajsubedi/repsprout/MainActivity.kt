@@ -67,9 +67,11 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize(), color = colors.background) {
                     val current = login
-                    key(current?.owner) {
+                    key(current) {
                         journal?.let { j ->
-                            Sprout(j, current, ::switch) { value -> if (login === current && journal === j) save(value) }
+                            Sprout(j, current, { next, deleted ->
+                                if (sameSession(current, login)) switch(next, deleted)
+                            }) { value -> if (sameSession(current, login) && journal === j) save(value) }
                         } ?: Text("Could not open your journal. Your saved data has not been replaced.", Modifier.safeDrawingPadding().padding(24.dp))
                     }
                 }
