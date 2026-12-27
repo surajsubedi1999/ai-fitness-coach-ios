@@ -40,7 +40,7 @@ Practice runs in memory without a server, Apple Health or an AI model. Leaving p
 - **Workout Rescue** changes the remaining plan. You can swap a movement, extend a rest, or save a session to resume later. Log reps, weight in kg or lb, or time, depending on the movement.
 - **Progress** counts distinct training days. Three sessions on one day count as one day, and taking a day off doesn't erase a milestone.
 - **Apple Health** can show completed workouts, including sessions recorded by Apple Watch, alongside the ones you log here. The app also reads shared steps, exercise minutes, active energy and walking/running distance. Manual entries are still useful for missing sessions and details like reps or weight.
-- **Coach** is optional. The backend can use local Ollama for chat. When the model is unavailable, you can still plan and track a workout from Today.
+- **Coach** uses RepSprout’s Django planner for short, quiet bodyweight circuits (5–30 whole minutes). Try “10-minute beginner workout” followed by “make it easier, no squats.” Every minute includes a work and rest interval, with a separate minute each for warming up and cooling down. Plans in chat are suggestions, not completed records. Account workout counts come from synced workout logs, not imported health records. These answers need Django but not Ollama. Open-ended chat uses local Ollama; if it fails, the question stays in history without a generated answer. Today still works without the server.
 
 ## How the data fits together
 

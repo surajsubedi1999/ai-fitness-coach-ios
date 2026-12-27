@@ -50,7 +50,7 @@ class MealPlanViewSet(viewsets.ModelViewSet):
         targets = default_targets()
 
         if preferences:
-            targets.update(call_ollama_nutrition_targets(
+            targets = call_ollama_nutrition_targets(
                 username=user.username,
                 goal=preferences.goal,
                 height_inches=preferences.height_inches,
@@ -61,7 +61,9 @@ class MealPlanViewSet(viewsets.ModelViewSet):
                 last_week_weights=[],
                 preferences=str(preferences.preferred_cuisines) if preferences.preferred_cuisines else None,
                 disliked_foods=str(preferences.disliked_foods) if preferences.disliked_foods else None,
-            ))
+            )
+            if not targets:
+                return Response({'detail': 'Nutrition targets unavailable. No plan was saved.'}, status=503)
 
         plans = []
         for day_name in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']:

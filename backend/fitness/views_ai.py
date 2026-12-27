@@ -45,6 +45,8 @@ class RecoveryStatusViewSet(viewsets.ModelViewSet):
                 hrv_trend_score=70.0
             )
             
+            if not analysis:
+                return
             RecoveryStatus.objects.create(
                 user=workout.user,
                 workout=workout,
@@ -186,6 +188,8 @@ class MealPlanViewSet(viewsets.ModelViewSet):
                 disliked_foods=str(preferences.disliked_foods) if preferences.disliked_foods else None
             )
             
+            if not targets:
+                return Response({'detail': 'Nutrition targets unavailable.'}, status=503)
             for day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']:
                 MealPlan.objects.get_or_create(
                     user=request.user,

@@ -54,7 +54,8 @@ class WorkoutPlanViewSet(viewsets.ModelViewSet):
         focus = params.get('focus') or ['strength']
         avoid = params.get('avoid') or []
 
-        prompt = f"""Generate a workout for:
+        prompt = f"""Rank these reviewed movements: Bodyweight Squat, Push-up, Reverse Lunge, Plank.
+Use exact names. Omit exclusions. Return only JSON with an exercises array of objects, each with just the exercise key.
 - User goal: {goal}
 - Fitness level: {fitness_level}
 - Available equipment: {equipment}
@@ -64,24 +65,7 @@ class WorkoutPlanViewSet(viewsets.ModelViewSet):
 - Focus areas: {focus}
 - Avoid: {avoid}
 
-Return JSON only:
-{{
-  "name": "<workout name>",
-  "difficulty": "<beginner/intermediate/advanced>",
-  "duration": <minutes>,
-  "exercises": [
-    {{
-      "exercise": "<exercise name>",
-      "sets": <number>,
-      "reps_range": "<range or AMRAP>",
-      "rest_seconds": <number>,
-      "instructions": "<brief>",
-      "video_url": null
-    }}
-  ],
-  "warmup": [],
-  "cooldown": []
-}}
+Format: {{"exercises":[{{"exercise":"<exact movement name>"}}]}}
 """
 
         workout = None
@@ -105,7 +89,8 @@ Return JSON only:
         ranked = list(dict.fromkeys(name for name in order if isinstance(name, str) and name in moves))
         fallback = not ranked
         workout = template
-        workout['exercises'] = [moves[name] for name in (ranked or list(moves))]
+        # A partial ranking must not silently drop the other compatible exercises.
+        workout['exercises'] = [moves[name] for name in dict.fromkeys([*ranked, *moves])]
         for key in ('warmup', 'cooldown'):
             workout[key] = [move for move in workout[key] if allowed(move)]
         for move in workout['exercises']:

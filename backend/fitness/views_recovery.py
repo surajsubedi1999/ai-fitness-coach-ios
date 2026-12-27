@@ -41,8 +41,8 @@ class RecoveryStatusViewSet(viewsets.ModelViewSet):
 
         return Response({
             'status': 'ok' if status else 'no_recent_recovery_log',
-            'recovery_score': float(status.recovery_score) if status else 75.0,
-            'recommendation': status.recommendation if status else 'normal_training',
+            'recovery_score': float(status.recovery_score) if status else None,
+            'recommendation': status.recommendation if status else None,
             'reasoning': status.reasoning if status else 'No recovery data logged today.',
             'tips': status.tips if status else ['Hydrate well', 'Warm up before training', 'Prioritize sleep'],
             'last_workout': status.workout_completed.name if status and status.workout_completed else None,
@@ -59,6 +59,8 @@ class RecoveryStatusViewSet(viewsets.ModelViewSet):
             sleep_quality=float(request.data.get('sleep_quality', request.data.get('sleep_hours', 8))),
             hrv_trend_score=float(request.data.get('hrv_score', 70)),
         )
+        if not analysis:
+            return Response({'detail': 'Recovery assessment unavailable. No score was saved.'}, status=503)
         recovery = RecoveryStatus.objects.create(
             user=request_user_or_none(request),
             sleep_hours=request.data.get('sleep_hours', 8.0),

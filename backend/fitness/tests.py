@@ -55,10 +55,10 @@ class AccountBoundaryTests(APITestCase):
     def test_unavailable_coach_preserves_question_without_inventing_reply(self):
         from unittest.mock import patch
         with patch('fitness.views_coach.call_ollama_text', return_value={'error': 'offline'}):
-            response = self.client.post(self.chat, {'message': 'What should I train?'}, format='json')
+            response = self.client.post(self.chat, {'message': 'Explain recovery'}, format='json')
         self.assertEqual(response.status_code, 503)
         self.assertEqual(list(AIChatMessage.objects.filter(user=self.owner).values_list('role', 'content')),
-                         [('user', 'What should I train?')])
+                         [('user', 'Explain recovery')])
 
     def test_remote_inference_is_blocked_before_network(self):
         from unittest.mock import patch

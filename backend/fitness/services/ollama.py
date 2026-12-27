@@ -17,6 +17,15 @@ def _local_post(url, **kwargs):
         return session.post(url, allow_redirects=False, **kwargs)
 
 
+def _completed_text(response):
+    data = response.json()
+    text = data.get('response')
+    if (data.get('done') is not True or data.get('done_reason') not in (None, 'stop')
+            or data.get('error') or not isinstance(text, str) or not text.strip()):
+        raise ValueError('No complete local response')
+    return text.strip()
+
+
 def call_ollama(prompt: str) -> Dict[str, Any]:
     """
     Call local Ollama for AI reasoning.
@@ -36,9 +45,8 @@ def call_ollama(prompt: str) -> Dict[str, Any]:
         )
 
         if response.status_code == 200:
-            data = response.json()
             return {
-                "response": data.get("response", ""),
+                "response": _completed_text(response),
                 "error": None
             }
         else:
@@ -64,7 +72,7 @@ def call_ollama(prompt: str) -> Dict[str, Any]:
 
 
 
-def call_ollama_text(prompt: str, timeout: int = 60) -> Dict[str, Any]:
+def call_ollama_text(prompt: str, timeout: int = 20, *, system: str = '') -> Dict[str, Any]:
     """Call local Ollama for conversational text output. No paid OpenAI APIs."""
     try:
         response = _local_post(
@@ -74,6 +82,7 @@ def call_ollama_text(prompt: str, timeout: int = 60) -> Dict[str, Any]:
                 "prompt": prompt,
                 "stream": False,
                 "think": False,
+                "system": system,
                 "options": {
                     "temperature": 0.25,
                     "top_p": 0.85,
@@ -85,9 +94,8 @@ def call_ollama_text(prompt: str, timeout: int = 60) -> Dict[str, Any]:
         )
 
         if response.status_code == 200:
-            data = response.json()
             return {
-                "response": data.get("response", "").strip(),
+                "response": _completed_text(response),
                 "error": None,
                 "model": OLLAMA_MODEL,
             }
@@ -126,7 +134,7 @@ def call_ollama_recovery_analysis(
 ) -> Dict[str, Any]:
     """
     Call Ollama to analyze recovery and generate personalized recommendation.
-    Falls back to rule-based logic if Ollama is unavailable.
+    Returns no score if Ollama is unavailable.
     """
     prompt = f"""Analyze this workout completion for recovery:
 - Workout: {workout_name}, {duration_minutes} min, intensity {intensity}
@@ -148,37 +156,13 @@ Provide JSON response:
     if result["error"] is None and result["response"]:
         try:
             analysis = json.loads(result["response"])
-            return analysis
+            if (isinstance(analysis, dict) and type(analysis.get('recovery_score')) in (int, float)
+                    and 0 <= analysis['recovery_score'] <= 100
+                    and analysis.get('recommendation') in ('rest_day', 'light_mobility', 'normal_training')):
+                return analysis
         except json.JSONDecodeError:
             pass
-
-    # Fallback to rule-based logic if Ollama unavailable
-    recent_volume = min(recent_workload, 100)
-    sleep_score = sleep_quality / 8.0
-    hrv_score = hrv_trend_score or 70
-
-    score = (100 - recent_volume * 0.3) + (sleep_score * 40) + (hrv_score * 30)
-    score = max(0, min(100, score))
-
-    if score < 40:
-        action = "rest_day"
-        reasoning = "High recent workload and/or poor sleep - prioritize recovery"
-    elif score < 60:
-        action = "light_mobility"
-        reasoning = "Moderate recovery - light active recovery recommended"
-    elif score < 80:
-        action = "normal_training"
-        reasoning = "Good recovery - can proceed with normal training"
-    else:
-        action = "increase_intensity"
-        reasoning = "Excellent recovery - consider progressive overload"
-
-    return {
-        "recovery_score": round(score, 1),
-        "recommendation": action,
-        "reasoning": reasoning,
-        "tips": ["Stay hydrated", "Get 7-9 hours sleep", "Light stretching"]
-    }
+    return {}
 
 
 def call_ollama_nutrition_targets(
@@ -195,13 +179,14 @@ def call_ollama_nutrition_targets(
 ) -> Dict[str, Any]:
     """
     Calculate personalized nutrition targets using Ollama for personalized adjustments.
-    Falls back to standard formulas if Ollama unavailable.
+    Return no targets if inputs or local inference are unavailable.
     """
-    bmr = 10 * weight_kg + 6.25 * (height_inches * 2.54) * (1 if gender == 'male' else 0) - 5 * age + (5 if gender == 'male' else -160)
-    tdee = bmr + workout_burn
+    if gender not in ('male', 'female') or not all((height_inches, weight_kg, age)):
+        return {}
+    bmr = 10 * float(weight_kg) + 6.25 * float(height_inches) * 2.54 - 5 * int(age) + (5 if gender == 'male' else -161)
 
     prompt = f"""Calculate personalized nutrition targets:
-- User: {username}, goal: {goal}
+- Goal: {goal}
 - BMR: {bmr:.1f}
 - Workout burn: {workout_burn} cal
 - Last 7 days weight: {', '.join(str(w) for w in last_week_weights)} kg
@@ -224,30 +209,12 @@ Provide JSON response:
     if result["error"] is None and result["response"]:
         try:
             budget = json.loads(result["response"])
-            return budget
+            keys = ('target_calories', 'protein_grams', 'carbs_grams', 'fat_grams')
+            if isinstance(budget, dict) and all(type(budget.get(k)) is int and budget[k] > 0 for k in keys):
+                return budget
         except json.JSONDecodeError:
             pass
-
-    # Fallback to standard formulas
-    if goal == "lose_weight":
-        target_calories = tdee * 0.8
-    elif goal == "gain_muscle":
-        target_calories = tdee * 1.1
-    else:
-        target_calories = tdee
-
-    protein_grams = target_calories * 0.3 / 4
-    carbs_grams = target_calories * 0.45 / 4
-    fat_grams = target_calories * 0.25 / 9
-
-    return {
-        "target_calories": int(target_calories),
-        "protein_grams": int(protein_grams),
-        "carbs_grams": int(carbs_grams),
-        "fat_grams": int(fat_grams),
-        "meal_slots": ["breakfast", "lunch", "dinner", "snack"],
-        "reasoning": f"BMR: {bmr:.1f} kcal, TDEE: {tdee:.1f} kcal"
-    }
+    return {}
 
 
 def call_ollama_recipe_recommendations(
@@ -260,7 +227,7 @@ def call_ollama_recipe_recommendations(
 ) -> list:
     """
     Recommend recipes using Ollama for personalized suggestions based on preferences.
-    Falls back to database lookup if Ollama unavailable.
+    Returns no recipes if Ollama is unavailable.
     """
     prompt = f"""Recommend recipes for:
 - User goal: {goal}
@@ -295,29 +262,8 @@ Return top 5 recipe suggestions in JSON:
         except json.JSONDecodeError:
             pass
 
-    # Fallback: return placeholder recipes from database
-    return [
-        {
-            "name": "Grilled Chicken Salad",
-            "calories": 350,
-            "protein": 35,
-            "carbs": 10,
-            "fat": 15,
-            "ingredients": ["chicken breast", "lettuce", "olive oil", "lemon"],
-            "instructions": "Grill chicken, toss with greens and dressing",
-            "cuisine": "Mediterranean"
-        },
-        {
-            "name": "Quinoa Bowl",
-            "calories": 400,
-            "protein": 12,
-            "carbs": 60,
-            "fat": 10,
-            "ingredients": ["quinoa", "vegetables", "tahini"],
-            "instructions": "Cook quinoa, add roasted vegetables and tahini dressing",
-            "cuisine": "Middle Eastern"
-        }
-    ]
+    # No vetted catalog is available to enforce restrictions during outages.
+    return []
 
 
 def call_ollama_insights(
@@ -374,7 +320,7 @@ Generate 3-5 actionable insights in JSON:
         insights.append({
             "title": "Most Effective Exercises",
             "message": "Focus on these for maximum gains",
-            "chart_data": [{"name": e.split('+')[0], "effectiveness": e.split('+')[1]} for e in effective_exercises[:3]],
+            "chart_data": [{"name": name, "effectiveness": value} for name, value in effective_exercises],
             "actionable": "Prioritize these exercises in future sessions"
         })
 
