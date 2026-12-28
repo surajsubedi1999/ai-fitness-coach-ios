@@ -4,6 +4,16 @@ I built RepSprout for the days when the workout I planned isn't the one I can ac
 
 RepSprout has two native clients. `ios/` uses SwiftUI and SwiftData, with optional HealthKit access and a Django REST API in `backend/` for account sync and coaching. `android/` uses Kotlin and Jetpack Compose. **Both are development previews**, not store releases.
 
+## Follow a workout through the code
+
+Start with a user who has logged two sets and suddenly has ten minutes left. The plan can change; those two sets must not.
+
+- [Swift session model](ios/FitnessDailySwiftUI/Models/TrainingSession.swift) and [session checks](ios/Tests/SessionChecks.swift): follow pause, recovery and changes to the remaining workout.
+- [Android client](android/app/src/main/): try the same flow in Kotlin and Jetpack Compose, with optional Health Connect imports.
+- [Django backend](backend/): workout timing is calculated in code so a requested duration doesn’t depend on a model doing arithmetic.
+
+[Read the engineering case study](https://surajsubedi.vercel.app/cases/ai-fitness-coach-ios)
+
 ## Try RepSprout on Android
 
 Open `android/` in Android Studio with JDK 17 and Android SDK 36. The app runs on API 26 or newer. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
