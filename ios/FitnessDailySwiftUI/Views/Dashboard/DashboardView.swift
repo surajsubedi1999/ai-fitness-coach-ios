@@ -102,7 +102,7 @@ private struct TodayView: View {
         key = userID.map { "today.preferences.\($0)" }
         let saved = key.flatMap { UserDefaults.standard.data(forKey: $0) }.flatMap { try? JSONDecoder().decode(DailyChoices.self, from: $0) }
         _choices = State(initialValue: saved ?? DailyChoices())
-        _editing = State(initialValue: saved == nil)
+        _editing = State(initialValue: false)
     }
 
     var body: some View {
@@ -110,21 +110,17 @@ private struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let draft = drafts.first {
-                        Button("Resume workout", systemImage: "play.fill") { open(draft) }
-                            .workoutAction()
-                    }
-                    if editing { setup } else {
-                        suggestion
-                        GrowthCard(growth: Growth(workouts: workouts), target: choices.weeklyDays ?? 3)
-                    }
-                    if key != nil {
-                        HealthConnection().padding().productCard()
-                        HStack {
-                            Button("Log workout", systemImage: "plus.circle") { showWorkout = true }
-                            Spacer()
-                            Button("Log meal", systemImage: "fork.knife") { showMeal = true }
+                        Text(draft.session?.title ?? "Unfinished workout").font(.title2.bold())
+                        Button("Resume workout", systemImage: "play.fill") { open(draft) }.workoutAction()
+                    } else if editing { setup } else { suggestion }
+                    if !editing && key != nil {
+                        Text("Already finished?").font(.headline)
+                        ViewThatFits(in: .horizontal) {
+                            HStack { quickLog }
+                            VStack { quickLog }
                         }.controlSize(.large).buttonStyle(.bordered)
-                        history
+                        GrowthCard(growth: Growth(workouts: workouts), target: choices.weeklyDays ?? 3)
+                        DisclosureGroup("Recent activity") { history }
                     }
                 }.padding()
             }
@@ -210,27 +206,31 @@ private struct TodayView: View {
         }
     }
 
+    @ViewBuilder private var quickLog: some View {
+        Button("Log workout", systemImage: "plus.circle") { showWorkout = true }
+        Button("Log meal", systemImage: "fork.knife") { showMeal = true }
+    }
+
     private var suggestion: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(key == nil ? "Let’s try a set" : "Hi, \(AccountSession.shared.user?.displayName ?? "there")")
-                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            energy
-            Divider()
-            Label("\(choices.minutes) min · \(choices.place)", systemImage: "clock").font(.headline).foregroundStyle(.tint)
+        VStack(alignment: .leading, spacing: 14) {
+            Text(choices.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+            Text("\(choices.minutes) min · \(choices.place) · \(choices.equipment == "None" ? "No equipment" : choices.equipment)").foregroundStyle(.secondary)
             if choices.movements.isEmpty {
                 Text("No moves match your preferences. Change an exercise or take a rest day.")
             } else {
                 if let completed = workouts.first(where: { Calendar.current.isDateInToday($0.date) && $0.healthSource != nil }) {
                     Label("\(completed.name) already recorded today. No need to log it again.", systemImage: "checkmark.circle.fill").font(.callout)
                 }
-                Text(choices.title).font(.largeTitle.bold())
-                Text(choices.energy == "Low" ? "A lighter option for a low-energy day. Resting is fine, too." : choices.pace).foregroundStyle(.secondary)
-                NavigationLink { planDetails } label: {
-                    Label("View workout", systemImage: "list.bullet").frame(maxWidth: .infinity)
-                }.buttonStyle(.borderedProminent).controlSize(.large)
-                    .tint(drafts.isEmpty ? FitnessTheme.action : FitnessTheme.primary)
-                    .foregroundStyle(drafts.isEmpty || scheme == .dark ? FitnessTheme.ink : Color.white)
+                Text("Warm up for a minute, then start with \(choices.movements[0].lowercased()). We’ll track your time.").foregroundStyle(.secondary)
+                if finishBy != nil { FinishByPicker(deadline: $finishBy) }
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let tooLate = (finishBy?.timeIntervalSince(tick.date) ?? .infinity) <= 120
+                    Button("Start workout", systemImage: "play.fill") { start() }.workoutAction().disabled(tooLate)
+                    if tooLate { Text("Choose a later finish time or clear it to start.").font(.callout) }
+                }
+                NavigationLink("View workout") { planDetails }.frame(minHeight: 44)
             }
+            energy
             Button("Adjust time or preferences") { editing = true }.frame(minHeight: 44)
         }.padding().productCard()
     }
@@ -311,7 +311,7 @@ private struct TodayView: View {
             }
 
             if !today.isEmpty {
-                Label("Today: \(today.reduce(0) { $0 + $1.calories }) cal · \(Int(today.reduce(0) { $0 + $1.protein })) g protein", systemImage: "fork.knife")
+                Label("Meals today: \(today.count)", systemImage: "fork.knife")
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding().productCard()
     }

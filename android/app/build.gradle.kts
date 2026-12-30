@@ -1,8 +1,18 @@
+import java.util.UUID
+
 plugins {
     id("com.android.application") version "8.10.1"
     id("org.jetbrains.kotlin.android") version "2.0.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
     id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21"
+}
+// macOS can sync Desktop/Documents and create invalid numbered copies in generated res/.
+// Keep Studio and CLI builds in the same per-checkout local directory on those paths.
+val home = File(System.getProperty("user.home"))
+if (System.getProperty("os.name").startsWith("Mac") &&
+    listOf("Desktop", "Documents", "Library/Mobile Documents").any { rootDir.startsWith(home.resolve(it)) }) {
+    val checkout = UUID.nameUUIDFromBytes(rootDir.absolutePath.toByteArray())
+    layout.buildDirectory.set(home.resolve("Library/Caches/RepSprout/$checkout/app"))
 }
 kotlin {
     compilerOptions {
@@ -13,15 +23,30 @@ android {
     namespace = "com.surajsubedi.repsprout"
     compileSdk = 36
     buildFeatures.buildConfig = true
-    val api = providers.gradleProperty("FITNESS_API_BASE_URL").orElse("").get()
+    val api = providers.gradleProperty("FITNESS_API_BASE_URL").orElse(providers.environmentVariable("FITNESS_API_BASE_URL")).orElse("").get()
     require(api.isEmpty() || api.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/api/")))
     defaultConfig {
         applicationId = "com.surajsubedi.repsprout"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        targetSdk = 36
+        versionCode = 3
+        versionName = "1.0"
+        for (key in listOf("FITNESS_PRIVACY_URL", "FITNESS_SUPPORT_URL")) {
+            val url = providers.gradleProperty(key).orElse(providers.environmentVariable(key)).orElse("").get()
+            require(url.isEmpty() || url.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%/-]*)?"))) { "Invalid $key" }
+            buildConfigField("String", key, "\"$url\"")
+        }
         buildConfigField("String", "API", "\"$api\"")
+    }
+    val uploadStore = providers.environmentVariable("REPSPROUT_UPLOAD_STORE").orNull
+    if (!uploadStore.isNullOrBlank()) {
+        val upload = signingConfigs.create("upload") {
+            storeFile = file(uploadStore)
+            storePassword = providers.environmentVariable("REPSPROUT_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("REPSPROUT_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("REPSPROUT_KEY_PASSWORD").get()
+        }
+        buildTypes.getByName("release").signingConfig = upload
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

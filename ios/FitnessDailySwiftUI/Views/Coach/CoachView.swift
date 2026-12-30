@@ -11,14 +11,16 @@ struct CoachView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     heroCard
-                    Toggle("Use my synced fitness history and messages for AI coaching", isOn: $useCoach)
+                    Toggle("Use my workout history and messages for AI coaching", isOn: $useCoach)
                     if useCoach {
                         chatCard
-                        generatorCard
+                        DisclosureGroup("Create a workout plan") { generatorCard }
+                    } else {
+                        Text("Turn this on to ask a question or build a plan. You can still exercise from Today without it.").foregroundStyle(.secondary)
                     }
-                    workoutPlansSection
-                    exerciseLibrarySection
-                    badgesSection
+                    DisclosureGroup("My workout plans") { workoutPlansSection }
+                    DisclosureGroup("Exercise guide") { exerciseLibrarySection }
+                    DisclosureGroup("Badges") { badgesSection }
                 }
                 .padding()
             }

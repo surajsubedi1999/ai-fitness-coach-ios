@@ -12,6 +12,7 @@ struct WorkoutDTO: Codable, Identifiable {
     var name: String
     var type: String
     var durationMinutes: Int
+    var durationSeconds: Int?
     var caloriesBurned: Int
     var date: Date
     var isFavorite: Bool
@@ -27,14 +28,30 @@ struct WorkoutDTO: Codable, Identifiable {
     }
 }
 
+// Older Django servers encode decimal fields as JSON strings.
+@propertyWrapper struct APINumber: Codable {
+    var wrappedValue: Double
+    init(wrappedValue: Double) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if let number = try? value.decode(Double.self) { wrappedValue = number }
+        else if let number = Double(try value.decode(String.self)), number.isFinite { wrappedValue = number }
+        else { throw DecodingError.dataCorruptedError(in: value, debugDescription: "Invalid numeric field") }
+    }
+    func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        try value.encode(wrappedValue)
+    }
+}
+
 struct MealDTO: Codable, Identifiable {
     var id: UUID
     var name: String
     var type: String
     var calories: Int
-    var protein: Double
-    var carbs: Double
-    var fat: Double
+    @APINumber var protein: Double
+    @APINumber var carbs: Double
+    @APINumber var fat: Double
     var date: Date
 
     init(id: UUID, name: String, type: String, calories: Int, protein: Double, carbs: Double, fat: Double, date: Date) {
@@ -53,8 +70,8 @@ struct FitnessGoalDTO: Codable, Identifiable {
     var id: UUID
     var title: String
     var goalDescription: String
-    var targetValue: Double
-    var currentValue: Double
+    @APINumber var targetValue: Double
+    @APINumber var currentValue: Double
     var unit: String
     var type: String
     var startDate: Date
@@ -92,7 +109,7 @@ struct DailyActivityDTO: Codable, Identifiable {
     var steps: Int
     var activeMinutes: Int
     var caloriesBurned: Int
-    var distanceKilometers: Double
+    @APINumber var distanceKilometers: Double
 
     init(id: UUID, date: Date, steps: Int, activeMinutes: Int, caloriesBurned: Int, distanceKilometers: Double) {
         self.id = id
@@ -179,8 +196,16 @@ final class DjangoAPIClient {
     }
 
     private func fetchPaginated<Value: Decodable>(_ path: String) async throws -> [Value] {
-        let (data, _) = try await send(path: path, method: "GET")
-        return try decoder.decode(PaginatedResponse<Value>.self, from: data).results
+        var rows: [Value] = []
+        var page = 1
+        while true {
+            let (data, _) = try await send(path: path, method: "GET", page: page)
+            let batch = try decoder.decode(PaginatedResponse<Value>.self, from: data)
+            rows.append(contentsOf: batch.results)
+            if batch.next == nil { return rows }
+            guard !batch.results.isEmpty else { throw DjangoAPIError.invalidResponse }
+            page += 1 // Never send credentials to a server-supplied next URL.
+        }
     }
 
     private func upsert<Value: Encodable & Identifiable>(_ value: Value, collectionPath: String) async throws where Value.ID == UUID {
@@ -196,9 +221,10 @@ final class DjangoAPIClient {
     }
 
     @discardableResult
-    private func send(path: String, method: String, body: Encodable? = nil) async throws -> (Data, HTTPURLResponse) {
+    private func send(path: String, method: String, body: Encodable? = nil, page: Int? = nil) async throws -> (Data, HTTPURLResponse) {
         guard let baseURL else { throw URLError(.badURL) }
-        let url = baseURL.appending(path: path)
+        var url = baseURL.appending(path: path)
+        if let page { url.append(queryItems: [URLQueryItem(name: "page", value: String(page))]) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")

@@ -17,6 +17,10 @@ final class Workout {
     var name: String
     var typeRaw: String
     var durationMinutes: Int
+    var durationSeconds: Int?
+    var recordedSeconds: Double {
+        healthSeconds ?? training?.elapsed ?? Double(durationSeconds ?? durationMinutes * 60)
+    }
     var caloriesBurned: Int
     var date: Date
     var isFavorite: Bool
@@ -25,7 +29,7 @@ final class Workout {
     @Transient var healthSeconds: Double?
     @Transient var healthWatch = false
     var stamp: SessionStamp {
-        SessionStamp(id: id, end: date, duration: healthSeconds ?? Double(durationMinutes) * 60, kind: typeRaw == "Other" ? name : typeRaw, source: healthSource ?? "local")
+        SessionStamp(id: id, end: date, duration: recordedSeconds, kind: typeRaw == "Other" ? name : typeRaw, source: healthSource ?? "local")
     }
     var training: TrainingSession? {
         sessionData.flatMap { try? JSONDecoder().decode(TrainingSession.self, from: $0) }

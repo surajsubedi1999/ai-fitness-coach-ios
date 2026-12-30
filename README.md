@@ -18,13 +18,17 @@ Start with a user who has logged two sets and suddenly has ten minutes left. The
 
 Open `android/` in Android Studio with JDK 17 and Android SDK 36. The app runs on API 26 or newer. From `android/`, run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
 
-Start a workout, log a set, choose **10 min left** under Workout Rescue, and finish. Progress shows the original set. Backgrounding pauses the workout, not a fixed Finish by deadline.
+On macOS, checkouts under Desktop, Documents or iCloud Drive keep generated app files in `~/Library/Caches/RepSprout/` to avoid synced duplicates like `sprout 2.xml`. After a Gradle sync, `./gradlew -q :app:properties | grep '^buildDir:'` shows the active output directory. No custom init script is required.
+
+On first launch, choose **Use local journal** to keep workouts on this device. **Try a workout without signing in** opens a separate practice session that does not save to your journal.
+
+From **Today**, choose **Start workout**. After a minute, finish with time only or record completed sets as you go. Use **Log workout** only for activity you finished elsewhere that isn’t already imported. Progress counts workouts, distinct active dates and workout time for today and the six preceding local dates. Backgrounding pauses the workout, not a fixed Finish by deadline.
 
 **Already tracked this morning’s walk?** In Profile, connect Health Connect and select what to share. Today shows available daily totals, including optional average heart rate and sleep since midnight. Progress includes completed workouts from the last 30 days, with the source app. Your watch companion must first write to Health Connect. This isn't a Wear OS app and it doesn't infer reps or weights. Health Connect requires a supported Android device; workouts still work without it.
 
 Reads refresh on foreground, every five minutes while active and on demand. Imported records and totals stay in memory, never in Django or chat. A matching workout ID or a similar session from a different source can suppress a duplicate. Matching is approximate. Disconnect to clear the view; revoke permissions in Android settings. Switching accounts clears the connection.
 
-**Optional accounts:** choose **Profile → Connect a RepSprout server** and enter a trusted HTTPS Django root ending in `/api/`. Builds can instead pin it with the local Gradle property `FITNESS_API_BASE_URL`. Without an endpoint, the app uses a guest journal and on-device coaching. Signing in opens a separate journal. The Android client syncs completed workout summaries, meals and goals by UUID, not set notes or unfinished drafts. Chat uses the same server-side Ollama service as iOS. It needs a running model. Account deletion asks for the password and removes server data and that account’s local journal on this device.
+**Accounts:** Choose **Login** or **Register** at launch or in Profile. The Android Studio emulator in debug builds connects to `http://10.0.2.2:8000/api/`, the same local Django server as the iOS simulator. If you override `DJANGO_ALLOWED_HOSTS` locally, include `10.0.2.2` for emulator access. Physical devices and release builds require a trusted HTTPS Django root ending in `/api/`; use `-PFITNESS_API_BASE_URL=https://your-domain.example/api/` to pin it at build time. The local journal and on-device coaching also work offline. Signing in opens a separate journal. The Android client syncs completed workout summaries, meals and goals by UUID, not set notes or unfinished drafts. Chat uses the same server-side Ollama service as iOS. It needs a running model. Account deletion asks for the password and removes server data and that account’s local journal on this device.
 
 For the optional Android integration test, point `REPSPROUT_TEST_PORT` at a disposable loopback Django **test database only** before running `:app:testDebugUnitTest --rerun-tasks`. The test creates and deletes synthetic accounts. It skips when no port is supplied.
 
@@ -98,6 +102,12 @@ backend/.venv/bin/python backend/manage.py test fitness --noinput
 The Swift checks exercise workout state, milestones and duplicate matching. The Django tests cover authentication, account boundaries, sync identity, account deletion and coaching failure paths. These checks do not replace testing Health permissions or Watch sync on real hardware.
 
 ## Before distribution
+
+Run `uv run --python 3.11 --no-project --with pgserver --with-requirements backend/requirements.txt python scripts/check_shared_account.py` on macOS with Swift and the Gradle dependencies cached. This migrates a disposable PostgreSQL database and runs both native API clients against the same local Django instance. It does not use a production account. New logins have separate 90-day sessions; sign out and back in to replace legacy shared tokens. Workout summaries, meals and goals sync. Practice, detailed set logs, drafts and health imports stay on the device. Test conflicting offline changes and deletions across two real devices before rollout.
+
+Deploy one Django service with `DJANGO_SETTINGS_MODULE=config.production`, a random `DJANGO_SECRET_KEY`, explicit `DJANGO_ALLOWED_HOSTS` and one backed-up PostgreSQL database (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGSSLROOTCERT` for verified TLS). Only set `DJANGO_TRUST_HTTPS_PROXY=1` behind a trusted proxy that replaces forwarded protocol headers. Back up first, run `python manage.py check --deploy`, review HSTS scope, then run migrations once before enabling clients.
+
+For signed local builds use `bash scripts/build_mobile_release.sh` on macOS. Provide the three URLs below, `DEVELOPMENT_TEAM` and installed Apple signing assets. Set `REPSPROUT_UPLOAD_STORE` to the absolute Android upload keystore path; inject `REPSPROUT_KEY_ALIAS`, `REPSPROUT_STORE_PASSWORD` and `REPSPROUT_KEY_PASSWORD` through a local secret manager. Never commit signing material. The script builds an AAB and Xcode archive without store submission.
 
 A physical iPhone needs a signed build and a reachable HTTPS API for account features. Set `FITNESS_API_BASE_URL` to the API root ending in `/api/`. Configure `FITNESS_PRIVACY_URL` and `FITNESS_SUPPORT_URL` before distribution. `ios/Tests/ReviewConfig.py` checks the built app's Info.plist for these URLs; it does not verify the services themselves.
 

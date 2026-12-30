@@ -54,7 +54,8 @@ private val body = listOf("Comfortable squats", "Shoulder blade squeezes", "Calf
     val budget: Long = plan.minutes * 60L, val moves: List<String> = plan.moves(), val index: Int = 0,
     val entries: List<Entry> = emptyList(), val reps: Int = 8, val seconds: Int = if (plan.beginner) 20 else 30,
     val kg: Double = 0.0, val note: String = "", val effort: String = "Not rated", val finished: Long? = null,
-    val synced: Boolean = false, val title: String = plan.goal
+    val synced: Boolean = false, val title: String = plan.goal,
+    val calories: Int = 0, val favorite: Boolean = false
 ) {
     val current get() = moves[index]
     val timed get() = plan.goal != "Strength" || current in gentle
@@ -83,20 +84,25 @@ private val body = listOf("Comfortable squats", "Shoulder blade squeezes", "Calf
 }
 
 @Serializable data class Meal(val name: String, val calories: Int, val day: String,
-    val id: String = UUID.randomUUID().toString(), val synced: Boolean = false)
+    val id: String = UUID.randomUUID().toString(), val synced: Boolean = false,
+    val type: String = "Other", val protein: Double = 0.0, val carbs: Double = 0.0, val fat: Double = 0.0)
 @Serializable data class Target(val title: String, val value: Double, val id: String = UUID.randomUUID().toString(),
     val start: Long = Instant.now().epochSecond, val synced: Boolean = false, val unit: String = "workouts",
     val current: Double = 0.0, val end: Long = start + 604800L, val complete: Boolean = false,
-    val edited: Boolean = false)
+    val edited: Boolean = false, val type: String = "Fitness", val description: String = "")
 @Serializable data class Journal(
     val plan: Plan = Plan(), val active: Session? = null, val history: List<Session> = emptyList(),
     val meals: List<Meal> = emptyList(), val checkIn: String = "", val goals: List<Target> = emptyList()
 ) {
-    fun finish(now: Long): Journal {
-        val saved = active?.takeIf { it.entries.isNotEmpty() }?.pause(now)?.copy(finished = now) ?: return this
+    fun finish(now: Long, confirmTime: Boolean = false): Journal {
+        val saved = active?.takeIf { it.entries.isNotEmpty() || (confirmTime && it.time(now) >= 60) }
+            ?.pause(now)?.copy(finished = now) ?: return this
         return copy(active = null, history = listOf(saved) + history.filterNot { it.id == saved.id })
     }
     fun days(zone: ZoneId = ZoneId.systemDefault()) = history.mapNotNull { it.finished }.map { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() }.toSet()
     fun weekly(today: LocalDate = LocalDate.now(), dates: Set<LocalDate> = days()) = dates.count { !it.isAfter(today) && it.isAfter(today.minusDays(7)) }
-    fun stage(count: Int = days().size) = listOf(1 to "First sprout", 3 to "Taking root", 7 to "New leaves", 14 to "Growing strong", 30 to "In bloom").lastOrNull { it.first <= count }?.second ?: "Plant your first seed"
+    fun stage(count: Int = days().size) = milestones.lastOrNull { it.first <= count }?.second ?: "Plant your first seed"
+    companion object {
+        val milestones = listOf(1 to "First sprout", 3 to "Taking root", 7 to "New leaves", 14 to "Growing strong", 30 to "In bloom")
+    }
 }

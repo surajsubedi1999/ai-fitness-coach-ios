@@ -14,7 +14,7 @@ struct Growth {
     init(dates: [Date], now: Date = .now, calendar: Calendar = .current) {
         let days = Set(dates.filter { $0 <= now }.map { calendar.startOfDay(for: $0) })
         total = days.count
-        let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)) ?? calendar.startOfDay(for: now)
         weekly = days.filter { $0 >= start }.count
     }
 }
@@ -115,6 +115,11 @@ struct TrainingSession: Codable, Identifiable, Equatable {
         return prior.kilograms == 0 && prior.reps == reps
     }
     func time(_ now: Date) -> Double { elapsed + (runningSince.map { max(0, now.timeIntervalSince($0)) } ?? 0) }
+    func canFinish(_ now: Date) -> Bool { !sets.isEmpty || time(now) >= 60 }
+    mutating func nextExercise() {
+        guard moves.count > 1, note.isEmpty, kilograms == 0 else { return }
+        index = (index + 1) % moves.count
+    }
     func rest(_ now: Date) -> Int { max(0, Int(ceil(restUntil - time(now)))) }
     mutating func pause(_ now: Date) { elapsed = time(now); runningSince = nil }
     mutating func resume(_ now: Date) { if runningSince == nil { runningSince = now } }

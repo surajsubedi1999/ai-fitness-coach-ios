@@ -2,7 +2,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.db import IntegrityError
 from rest_framework import serializers, status
-from rest_framework.authtoken.models import Token
+from .authentication import DeviceAuthentication, issue_session
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -46,10 +46,10 @@ class LoginSerializer(serializers.Serializer):
 
 class AuthResponseMixin:
     def auth_response(self, user, status_code=status.HTTP_200_OK):
-        token, _ = Token.objects.get_or_create(user=user)
+        token = self.request.headers['Authorization'].split()[1] if self.request.auth else issue_session(user)
         return Response(
             {
-                'token': token.key,
+                'token': token,
                 'user': UserSerializer(user).data,
                 'counts': {
                     'workouts': Workout.objects.filter(user=user).count(),
@@ -105,6 +105,7 @@ class LoginView(AuthResponseMixin, APIView):
 
 
 class MeView(AuthResponseMixin, APIView):
+    authentication_classes = [DeviceAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -124,5 +125,9 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        Token.objects.filter(user=request.user).delete()
+        if request.auth is not None:
+            request.auth.delete()
+        else:
+            from django.contrib.auth import logout
+            logout(request._request)
         return Response({'message': 'Logged out.'})

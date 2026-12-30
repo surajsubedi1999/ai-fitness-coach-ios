@@ -68,7 +68,7 @@ struct AuthView: View {
 
             Text(FitnessTheme.name)
                 .font(.largeTitle.weight(.black))
-            Text("Grow stronger, one set at a time. Start small, change the plan, and keep the progress you’ve made.")
+            Text("Try a guided workout. We’ll show you each exercise and when to rest.")
                 .font(.subheadline)
         }
         .padding(22).foregroundStyle(.white)

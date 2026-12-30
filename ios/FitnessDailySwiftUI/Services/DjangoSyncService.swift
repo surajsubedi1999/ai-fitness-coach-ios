@@ -5,6 +5,10 @@ import SwiftData
 @MainActor
 final class DjangoSyncService: ObservableObject {
     private let api: DjangoAPIClient
+    // Never replay downloaded summaries over another phone’s edits during bulk sync.
+    private var downloadedWorkouts = Set<UUID>()
+    private var downloadedMeals = Set<UUID>()
+    private var downloadedGoals = Set<UUID>()
 
     let isPractice: Bool
     init(token: String) {
@@ -32,18 +36,24 @@ final class DjangoSyncService: ObservableObject {
         guard !isPractice else { return false }
         do {
             let workouts = try modelContext.fetch(FetchDescriptor<Workout>())
-            for workout in workouts where workout.healthSource == nil {
+            for workout in workouts where workout.healthSource == nil && !downloadedWorkouts.contains(workout.id) {
+                try Task.checkCancellation()
                 try await api.upsertWorkout(WorkoutDTO(workout))
+                downloadedWorkouts.insert(workout.id)
             }
 
             let meals = try modelContext.fetch(FetchDescriptor<Meal>())
-            for meal in meals {
+            for meal in meals where !downloadedMeals.contains(meal.id) {
+                try Task.checkCancellation()
                 try await api.upsertMeal(MealDTO(meal))
+                downloadedMeals.insert(meal.id)
             }
 
             let goals = try modelContext.fetch(FetchDescriptor<FitnessGoal>())
-            for goal in goals {
+            for goal in goals where !downloadedGoals.contains(goal.id) {
+                try Task.checkCancellation()
                 try await api.upsertGoal(FitnessGoalDTO(goal))
+                downloadedGoals.insert(goal.id)
             }
 
             // Legacy Health summaries are not eligible for automatic upload.
@@ -113,6 +123,7 @@ final class DjangoSyncService: ObservableObject {
         let localWorkouts = try modelContext.fetch(FetchDescriptor<Workout>())
         let localByID = Dictionary(uniqueKeysWithValues: localWorkouts.map { ($0.id, $0) })
 
+        downloadedWorkouts.formUnion(remoteWorkouts.map(\.id))
         for dto in remoteWorkouts {
             if let workout = localByID[dto.id] {
                 workout.apply(dto)
@@ -127,6 +138,7 @@ final class DjangoSyncService: ObservableObject {
         let localMeals = try modelContext.fetch(FetchDescriptor<Meal>())
         let localByID = Dictionary(uniqueKeysWithValues: localMeals.map { ($0.id, $0) })
 
+        downloadedMeals.formUnion(remoteMeals.map(\.id))
         for dto in remoteMeals {
             if let meal = localByID[dto.id] {
                 meal.apply(dto)
@@ -141,6 +153,7 @@ final class DjangoSyncService: ObservableObject {
         let localGoals = try modelContext.fetch(FetchDescriptor<FitnessGoal>())
         let localByID = Dictionary(uniqueKeysWithValues: localGoals.map { ($0.id, $0) })
 
+        downloadedGoals.formUnion(remoteGoals.map(\.id))
         for dto in remoteGoals {
             if let goal = localByID[dto.id] {
                 goal.apply(dto)
@@ -176,6 +189,7 @@ extension WorkoutDTO {
             date: workout.date,
             isFavorite: workout.isFavorite
         )
+        durationSeconds = workout.training.map { Int($0.elapsed) } ?? workout.durationSeconds
     }
 }
 
@@ -190,9 +204,11 @@ extension Workout {
             date: dto.date,
             isFavorite: dto.isFavorite
         )
+        durationSeconds = dto.durationSeconds
     }
 
     func apply(_ dto: WorkoutDTO) {
+        durationSeconds = dto.durationSeconds
         name = dto.name
         type = WorkoutType(rawValue: dto.type) ?? .strength
         durationMinutes = dto.durationMinutes

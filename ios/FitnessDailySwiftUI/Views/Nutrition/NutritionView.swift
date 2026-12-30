@@ -13,11 +13,21 @@ struct NutritionView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    nutritionHero
-                    macroProgressCard
-                    mealRhythmCard
-                    insightCard
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Meals today: \(todayMeals.count)").font(.title2.bold())
+                        if todayMeals.isEmpty {
+                            Text("Choose a meal or just enter its name.")
+                        } else {
+                            let counted = todayMeals.filter { $0.calories > 0 }.count
+                            if counted > 0 { Text("\(todayCalories) kcal recorded for \(counted) of \(todayMeals.count) meals") }
+                            if todayProtein > 0 { Text("Protein logged: \(todayProtein.formatted()) g") }
+                            if todayCarbs > 0 { Text("Carbs logged: \(todayCarbs.formatted()) g") }
+                            if todayFat > 0 { Text("Fat logged: \(todayFat.formatted()) g") }
+                        }
+                        Button("Add meal") { isShowingAddMeal = true }.workoutAction()
+                    }.padding().productCard()
                     recentMealsCard
+                    if !todayMeals.isEmpty { DisclosureGroup("Meals by type") { mealRhythmCard } }
                 }
                 .padding()
             }
@@ -336,10 +346,9 @@ private struct MealRow: View {
                         .background(FitnessTheme.primary.opacity(0.12), in: Capsule())
                 }
 
-                Text("\(meal.calories) cal  P \(Int(meal.protein))g  C \(Int(meal.carbs))g  F \(Int(meal.fat))g")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if meal.calories > 0 {
+                    Text("\(meal.calories) kcal").font(.subheadline).foregroundStyle(.secondary)
+                }
 
                 Text(meal.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption2)

@@ -15,6 +15,10 @@ DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() in {'1', 'true', 'yes'}
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,0.0.0.0,testserver').split(',') if host.strip()]
 
+# The Android emulator routes this host to the development machine's loopback.
+if DEBUG and 'DJANGO_ALLOWED_HOSTS' not in os.environ:
+    ALLOWED_HOSTS.append('10.0.2.2')
+
 # Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -104,7 +108,7 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
+        'fitness.authentication.DeviceAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',

@@ -43,7 +43,15 @@ class AccountBoundaryTests(APITestCase):
         login = self.client.post('/api/auth/login/', body, format='json')
         self.assertEqual(login.status_code, 200)
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + login.data['token'])
+        self.assertNotEqual(created.data['token'], login.data['token'])
+        self.assertEqual(self.client.get('/api/auth/me/').data['token'], login.data['token'])
+        payload = {'name': 'Timed session', 'duration_minutes': 2, 'duration_seconds': 103}
+        self.assertEqual(self.client.post('/api/workouts/', payload, format='json').status_code, 201)
+        self.assertEqual(self.client.post('/api/auth/logout/').status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/me/').status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + created.data['token'])
         self.assertEqual(self.client.get('/api/auth/me/').data['user']['id'], created.data['user']['id'])
+        self.assertEqual(self.client.get('/api/workouts/').data['results'][0]['duration_seconds'], 103)
 
     def test_history_only_includes_current_account(self):
         for user, text in [(self.owner, 'mine'), (self.other, 'theirs')]:

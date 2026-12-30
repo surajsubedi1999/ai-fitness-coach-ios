@@ -26,6 +26,8 @@ if __name__ == '__main__':
     info = plistlib.loads(Path(sys.argv[1]).read_bytes())
     missing = [key for key in ('FitnessAPIBaseURL', 'FitnessPrivacyURL', 'FitnessSupportURL')
                if not valid(info.get(key, ''))]
+    if not info.get('FitnessAPIBaseURL', '').endswith('/api/') and 'FitnessAPIBaseURL' not in missing:
+        missing.append('FitnessAPIBaseURL')
     if missing:
         sys.exit('Review blocked: missing or unsuitable HTTPS configuration: ' + ', '.join(missing))
     print('URL structure passed. Verify live content, service behavior and signing separately.')

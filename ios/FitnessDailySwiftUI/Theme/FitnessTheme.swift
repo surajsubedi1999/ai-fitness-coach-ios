@@ -23,7 +23,7 @@ struct GrowthCard: View {
                     Image(systemName: growth.total == 0 ? "leaf" : "leaf.fill").foregroundStyle(FitnessTheme.reward).font(.title2)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(growth.stage).font(.headline)
-                        Text(target.map { "This week · \(growth.weekly) of \($0) days" } ?? "Training days · \(growth.total)").font(.subheadline)
+                        Text(target.map { "Last 7 days · \(growth.weekly) of \($0) days" } ?? "Training days · \(growth.total)").font(.subheadline)
                     }
                     Spacer()
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")

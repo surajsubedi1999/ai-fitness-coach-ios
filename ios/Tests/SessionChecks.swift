@@ -22,6 +22,16 @@ import Foundation
         precondition(!easy.canSuggestRep(t + 34))
         var s = TrainingSession(title: "Strength", category: "Strength", moves: ["Calf raises", "Wall push-ups", "Comfortable squats"], excluded: ["Wall push-ups"], minutes: 15, now: t)
         precondition(s.moves.count == 2)
+        var timer = s
+        timer.nextExercise()
+        precondition(timer.index == 1 && timer.sets.isEmpty)
+        timer.note = "Pending"
+        timer.nextExercise()
+        precondition(timer.index == 1 && timer.note == "Pending")
+        timer.pause(t + 45)
+        precondition(!timer.canFinish(t + 200))
+        timer.resume(t + 300)
+        precondition(!timer.canFinish(t + 314) && timer.canFinish(t + 315))
         s.kilograms = 10; s.reps = 12; s.note = "first"
         s.complete(t + 12); s.complete(t + 13)
         precondition(s.sets.count == 1 && s.sets[0].note == "first" && s.rest(t + 13) == 29)

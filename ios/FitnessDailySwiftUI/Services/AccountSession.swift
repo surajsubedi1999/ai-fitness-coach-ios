@@ -4,10 +4,11 @@ import Security
 enum FitnessEndpoint {
     static var url: URL? {
         if let raw = Bundle.main.object(forInfoDictionaryKey: "FitnessAPIBaseURL") as? String,
-           let url = URL(string: raw), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil {
+           let url = URL(string: raw), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil,
+           url.query == nil, url.fragment == nil, raw.hasSuffix("/api/") {
             return url
         }
-        #if targetEnvironment(simulator)
+        #if DEBUG && targetEnvironment(simulator)
         return URL(string: "http://127.0.0.1:8000/api/")
         #else
         return nil

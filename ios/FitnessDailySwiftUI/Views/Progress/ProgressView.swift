@@ -9,29 +9,39 @@ struct ProgressDashboardView: View {
     private var workouts: [Workout] { combined ?? [] }
     @State private var isShowingAddGoal = false
 
+    private var lastSevenDays: some View {
+        let now = Date.now
+        let calendar = Calendar.current
+        let start = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)) ?? now
+        let recent = workouts.filter { $0.date >= start && $0.date <= now }
+        let days = Set(recent.map { calendar.startOfDay(for: $0.date) }).count
+        let seconds = recent.reduce(0.0) { sum, item in
+            sum + item.recordedSeconds
+        }
+        let imported = recent.filter { $0.healthSource != nil }.count
+        return Section("Last 7 days") {
+            if recent.isEmpty {
+                Text("Start a workout from Today or connect Apple Health below. No manual entry needed.")
+            } else {
+                LabeledContent("Days active", value: "\(days) of 7")
+                LabeledContent("Workouts", value: "\(recent.count)")
+                LabeledContent("Workout time", value: seconds < 60 ? "Under 1 min" : "\(Int(seconds / 60)) min")
+                Text("Two workouts on the same day count as one active day. Time excludes pauses in RepSprout.").font(.footnote)
+                if imported > 0 { Text("Included from Apple Health: \(imported)").font(.footnote) }
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                GrowthCard(growth: Growth(workouts: workouts))
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                Section("Overview") {
-                    HStack {
-                        MetricCard(title: "Workout Minutes", value: "\(totalWorkoutMinutes)", systemImage: "clock.arrow.circlepath")
-                        MetricCard(title: "Goals Complete", value: "\(completedGoals)/\(goals.count)", systemImage: "target")
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+                lastSevenDays
+                Button("Add a goal", systemImage: "plus.circle") { isShowingAddGoal = true }
+                DisclosureGroup("Milestones and goals") {
+                    GrowthCard(growth: Growth(workouts: workouts))
+                    LabeledContent("Goals complete", value: "\(completedGoals) of \(goals.count)")
                 }
-
-                Section("Last seven days") {
-                    let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: .now)) ?? .now
-                    let week = workouts.filter { $0.date >= start && $0.date <= .now }
-                    let month = workouts.filter { Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .month) && $0.date <= .now }
-                    Text("This month: \(month.count) workouts")
-                    LabeledContent("Sessions", value: "\(week.count)")
-                    LabeledContent("Training minutes", value: "\(week.reduce(0) { $0 + $1.durationMinutes })")
-                    Text(week.isEmpty ? "Start with a short workout that fits your day." : "Compare the same exercise over time. More weight isn’t the only sign of progress.").foregroundStyle(.secondary)
-                }
+                DisclosureGroup("Automatic tracking") { HealthConnection(controls: true) }
                 let records = Dictionary(grouping: workouts.flatMap { $0.training?.sets ?? [] }.filter { $0.kilograms > 0 }, by: \.exercise)
                 if !records.isEmpty {
                     Section("Heaviest sets on this device") {

@@ -8,10 +8,10 @@ struct AddMealView: View {
 
     @State private var name = ""
     @State private var type: MealType = .lunch
-    @State private var calories = 350
-    @State private var protein = 25.0
-    @State private var carbs = 30.0
-    @State private var fat = 10.0
+    @State private var calories = 0
+    @State private var protein = 0.0
+    @State private var carbs = 0.0
+    @State private var fat = 0.0
 
     private let presets: [MealPreset] = [
         MealPreset(name: "Egg bowl", type: .breakfast, calories: 420, protein: 32, carbs: 28, fat: 18),
@@ -58,7 +58,7 @@ struct AddMealView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section("Macros") {
+                DisclosureGroup("Nutrition details (optional)") {
                     Stepper("Calories: \(calories)", value: $calories, in: 0...2500, step: 25)
                     Stepper("Protein: \(Int(protein))g", value: $protein, in: 0...200, step: 5)
                     Stepper("Carbs: \(Int(carbs))g", value: $carbs, in: 0...300, step: 5)

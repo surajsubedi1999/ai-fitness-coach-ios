@@ -22,9 +22,17 @@ class ClientOwnedUUIDModelSerializer(serializers.ModelSerializer):
 
 
 class WorkoutSerializer(ClientOwnedUUIDModelSerializer):
+    def validate(self, attrs):
+        # Keep old clients working without inventing precision for historical rows.
+        if attrs.get('duration_seconds') is not None:
+            attrs['duration_minutes'] = (attrs['duration_seconds'] + 30) // 60
+        elif self.instance and attrs.get('duration_minutes', self.instance.duration_minutes) != self.instance.duration_minutes:
+            attrs['duration_seconds'] = None
+        return attrs
+
     class Meta:
         model = Workout
-        fields = ['id', 'user', 'name', 'type', 'duration_minutes',
+        fields = ['id', 'user', 'name', 'type', 'duration_minutes', 'duration_seconds',
                   'calories_burned', 'date', 'is_favorite']
         read_only_fields = ['user']
 

@@ -75,8 +75,8 @@ struct ActiveTraining: View {
                     GrowthCard(growth: Growth(workouts: combined ?? history))
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                     Section(sync.isPractice ? "Practice complete" : "Workout saved") {
-                        Text("\(session.sets.count) \(session.sets.count == 1 ? "set" : "sets") · \(clock(session.elapsed))")
-                        Text(sync.isPractice ? "Cool down at an easy pace. Practice results disappear when you leave practice or quit." : "Cool down at an easy pace. Your sets are in Progress on this device.")
+                        Text(session.sets.isEmpty ? "Workout time · \(clock(session.elapsed))" : "\(session.sets.count) \(session.sets.count == 1 ? "set" : "sets") · \(clock(session.elapsed))")
+                        Text(sync.isPractice ? "Practice only — not saved" : "Saved on this device. See Progress for your workout time.")
                     }
                     ForEach(session.sets) { item in
                         LabeledContent(item.exercise, value: item.summary(pounds: session.pounds))
@@ -94,33 +94,46 @@ struct ActiveTraining: View {
                         if let previous = history.lazy.compactMap({ $0.training?.sets.last(where: { $0.exercise == session.current }) }).first {
                             Text("Last time: \(previous.summary(pounds: session.pounds))").foregroundStyle(.secondary)
                         }
-                        if session.timed {
-                            Stepper("Seconds: \(session.interval)", value: $session.interval, in: 5...180, step: 5)
-                        } else {
-                            Stepper("Reps: \(session.reps)", value: $session.reps, in: 1...100)
-                            Picker("Unit", selection: $session.pounds) {
-                                Text("kg").tag(false); Text("lb").tag(true)
-                            }.pickerStyle(.segmented)
-                            let factor = session.pounds ? 2.20462262 : 1.0
-                            let weight = Binding<Double>(get: { session.kilograms * factor }, set: { session.kilograms = $0 / factor })
-                            let label = String(format: "Weight: %.1f ", weight.wrappedValue) + (session.pounds ? "lb" : "kg")
-                            Stepper(label, value: weight, in: 0.0...(500.0 * factor), step: session.pounds ? 1.0 : 0.5)
+                        DisclosureGroup("Record a set") {
+                            if session.timed {
+                                Stepper("\(session.interval) seconds", value: $session.interval, in: 5...180, step: 5)
+                            } else {
+                                Stepper("\(session.reps) repetitions", value: $session.reps, in: 1...100)
+                            }
+                            if !session.timed {
+                                Picker("Unit", selection: $session.pounds) {
+                                    Text("kg").tag(false); Text("lb").tag(true)
+                                }.pickerStyle(.segmented)
+                                let factor = session.pounds ? 2.20462262 : 1.0
+                                let weight = Binding<Double>(get: { session.kilograms * factor }, set: { session.kilograms = $0 / factor })
+                                let label = String(format: "Weight: %.1f ", weight.wrappedValue) + (session.pounds ? "lb" : "kg")
+                                Stepper(label, value: weight, in: 0.0...(500.0 * factor), step: session.pounds ? 1.0 : 0.5)
+                            }
+                            TextField("Note for this set", text: $session.note)
+                            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                                Button("Log set") { session.complete(.now) }
+                                    .disabled(session.runningSince == nil || session.rest(tick.date) > 0)
+                            }
                         }
-                        TextField("Note for this set", text: $session.note)
                     }
                     rescueControls
-                    /* Workout Rescue controls live outside the main view builder. */
                     Section {
                         Picker("How did it feel?", selection: $session.effort) {
                             ForEach(["Not rated", "Easy", "About right", "Too hard"], id: \.self) { Text($0).tag($0) }
                         }
-                        Button("Finish workout") { confirm = true }.disabled(session.sets.isEmpty)
+                        TimelineView(.periodic(from: .now, by: 1)) { tick in
+                            let ready = session.canFinish(tick.date)
+                            Button(sync.isPractice ? "Finish practice" : "Finish workout") { confirm = true }.disabled(!ready)
+                            if !ready { Text("After one minute you can finish with just your time. Recording sets is optional.").font(.footnote) }
+                        }
                         Button("Discard workout", role: .destructive) { discard = true }
                     } footer: { Text("Stop if you feel pain. Record only completed movements.") }
                 }
                 .navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Save & close") { session.pause(.now); if save() { dismiss() } } }
-                .confirmationDialog("Save completed sets?", isPresented: $confirm) { Button("Finish and save") { finish() } }
+                .confirmationDialog(session.sets.isEmpty ? "Finish with time only?" : "Finish this workout?", isPresented: $confirm) {
+                    Button(sync.isPractice ? "Finish practice" : "Finish and save") { finish() }
+                } message: { Text(sync.isPractice ? "Practice only — not saved" : "Only your elapsed workout time and any sets you recorded will count.") }
                 .confirmationDialog("Discard this unfinished session?", isPresented: $discard) {
                     Button("Discard", role: .destructive) {
                         do { context.delete(draft); try context.save(); dismiss() }
@@ -137,7 +150,7 @@ struct ActiveTraining: View {
     }
 
     private var rescueControls: some View {
-                    Section("Workout Rescue") {
+                    DisclosureGroup("Adjust workout") {
                         FinishByPicker(deadline: $session.finishBy)
                         Menu("Adjust remaining workout") {
                             ForEach(["10", "15", "20", "Home", "No equipment", "Easier", "Quiet"], id: \.self) { option in
@@ -177,8 +190,8 @@ struct ActiveTraining: View {
                 Label(stage == .reached ? "Time’s up" : "Time to wind down", systemImage: "leaf.fill")
                     .font(.headline)
                 Text("Take your full rest. Cool down at an easy pace instead of rushing another set.").font(.callout)
-                if !session.sets.isEmpty {
-                    Button("Finish with \(session.sets.count) logged \(session.sets.count == 1 ? "set" : "sets")") { confirm = true }
+                if session.canFinish(now) {
+                    Button(sync.isPractice ? "Finish practice" : "Finish workout") { confirm = true }
                         .buttonStyle(.bordered)
                 } else {
                     Text("No sets logged yet. Save & close to continue later.").font(.callout)
@@ -202,14 +215,12 @@ struct ActiveTraining: View {
                 if session.canSuggestRep(now) {
                     Text("Feeling comfortable? Try one more rep only if your form stays steady. Stop if it hurts.").font(.callout)
                 }
-                let amount = session.timed ? "\(session.interval) sec" : "\(session.reps) reps"
-                if stage == .training {
-                    Button { session.complete(.now) } label: { Label("Log \(amount)", systemImage: "checkmark").frame(maxWidth: .infinity) }
-                        .workoutAction()
-                        .accessibilityHint("Records the displayed amount for \(session.current). Adjust below before logging.")
-                } else {
-                    Button("Log already completed \(amount)") { session.complete(.now) }
-                        .buttonStyle(.bordered)
+                if stage == .training && session.moves.count > 1 {
+                    if session.note.isEmpty && session.kilograms == 0 {
+                        Button("Next exercise") { session.nextExercise() }.workoutAction()
+                    } else {
+                        Text("Log this set or clear its weight and note before moving on.")
+                    }
                 }
             }
         }.foregroundStyle(.white).tint(FitnessTheme.recovery).buttonStyle(.borderless)
@@ -222,7 +233,7 @@ struct ActiveTraining: View {
     }
 
     private func finish() {
-        guard !finished, !session.sets.isEmpty else { return }
+        guard !finished, session.canFinish(.now) else { return }
         session.pause(.now)
         let workout = Workout(id: session.id, name: session.title, type: WorkoutType(rawValue: session.category) ?? .strength, durationMinutes: Int((session.elapsed / 60).rounded()), caloriesBurned: 0, date: .now)
         do {

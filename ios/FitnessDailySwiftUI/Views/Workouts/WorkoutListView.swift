@@ -14,11 +14,17 @@ struct WorkoutListView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    workoutHero
-                    weeklyLoadCard
-                    trainingSplitCard
+                    Button { isShowingAddWorkout = true } label: {
+                        Label("Log a finished workout", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                    }.workoutAction()
+                    Text("Want a guided workout? Start one from Today.").font(.callout).foregroundStyle(.secondary)
                     templatesCard
                     recentWorkoutsCard
+                    DisclosureGroup("Weekly summary") {
+                        workoutHero
+                        weeklyLoadCard
+                        trainingSplitCard
+                    }
                 }
                 .padding()
             }
@@ -183,7 +189,10 @@ struct WorkoutListView: View {
     }
 
     private var weeklyMinutes: Int {
-        weeklyWorkouts.reduce(0) { $0 + $1.durationMinutes }
+        let seconds = weeklyWorkouts.reduce(0.0) { sum, item in
+            sum + item.recordedSeconds
+        }
+        return Int(seconds / 60)
     }
 
     private var weeklyCalories: Int {

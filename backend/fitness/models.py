@@ -43,6 +43,12 @@ class GoalType(models.TextChoices):
     NUTRITION = "Nutrition", "Nutrition"
 
 
+class DeviceSession(models.Model):
+    digest = models.CharField(primary_key=True, max_length=64)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    expires_at = models.DateTimeField()
+
+
 class Workout(TimestampedModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -55,6 +61,7 @@ class Workout(TimestampedModel):
     name = models.CharField(max_length=120)
     type = models.CharField(max_length=20, choices=WorkoutType.choices, default=WorkoutType.STRENGTH)
     duration_minutes = models.PositiveIntegerField()
+    duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     calories_burned = models.PositiveIntegerField(default=0)
     date = models.DateTimeField(default=timezone.now)
     is_favorite = models.BooleanField(default=False)

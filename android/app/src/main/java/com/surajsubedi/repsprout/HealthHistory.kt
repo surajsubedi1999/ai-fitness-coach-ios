@@ -22,6 +22,16 @@ fun visibleReadings(local: List<Session>, incoming: List<Reading>, now: Long): L
     }
 }
 
+data class ActivitySummary(val days: Int, val workouts: Int, val seconds: Long, val imported: Int)
+
+fun Journal.recent(imports: List<Reading>, now: Long, zone: ZoneId = ZoneId.systemDefault()): ActivitySummary {
+    val start = Instant.ofEpochSecond(now).atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toEpochSecond()
+    val local = history.filter { it.finished != null && it.finished in start..now }
+    val shared = imports.filter { it.end in start..now }
+    val dates = (local.mapNotNull { it.finished } + shared.map { it.end }).map { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() }
+    return ActivitySummary(dates.distinct().size, dates.size, local.sumOf { it.elapsed } + shared.sumOf { it.seconds }, shared.size)
+}
+
 fun Session.category() = when {
     plan.recovery -> "Mobility"
     plan.goal == "Endurance" -> "Cardio"

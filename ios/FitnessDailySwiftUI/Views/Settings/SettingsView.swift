@@ -28,11 +28,14 @@ struct SettingsView: View {
     @State private var isSyncingDjango = false
     @State private var statusMessage: String?
     @State private var isShowingStatus = false
+    @State private var showTour = false
 
     var body: some View {
         NavigationStack {
             Form {
                 accountSection
+                Button("Try the guided practice", systemImage: "hand.tap") { showTour = true }
+                    .sheet(isPresented: $showTour) { WorkoutTour() }
                 appearanceSection
                 djangoSyncSection
                 healthSection
@@ -209,8 +212,7 @@ struct SettingsView: View {
         }
 
         if accountSession.isAuthenticated {
-            await sync.refreshAll(in: modelContext)
-            await sync.uploadLocalSnapshot(from: modelContext)
+            // RootTabView starts sync with the newly authenticated account's store.
             password = ""
         }
 
